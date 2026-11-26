@@ -1,0 +1,17 @@
+name: PA2 Historical DES Baseline
+warehouse: PA2
+workload:
+  movement_types: ["601"]
+  source_types: ["200", "210", "400", "410", "500", "510", "520", "915"]
+resources:
+  # Calibration inputs: replace with observed PA2 staffing/capacity by shift.
+  pickers: 10
+  packers: 5
+  docks: 2
+travel:
+  picker_speed_ft_per_sec: 4.0
+process_times:
+  pick_fixed_seconds: 4
+  pick_per_line_seconds: 12
+  packing_minutes: 3.0
+  loading_minutes: 8.0

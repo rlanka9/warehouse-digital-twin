@@ -1,0 +1,504 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Warehouse Simulation Studio</title>
+<style>
+:root{--bg:#f5f7fb;--panel:#fff;--text:#182230;--muted:#667085;--border:#d0d5dd;--accent:#0b6bcb;--accent2:#e9f2ff;--danger:#b42318}
+*{box-sizing:border-box}body{margin:0;font-family:Inter,Segoe UI,Arial,sans-serif;background:var(--bg);color:var(--text)}
+header{background:#111827;color:#fff;padding:16px 22px;display:flex;justify-content:space-between;gap:12px;align-items:center}header h1{font-size:20px;margin:0}
+.tabs{display:flex;gap:4px;padding:12px 18px 0;background:#fff;border-bottom:1px solid var(--border);flex-wrap:wrap}.tab{border:0;background:transparent;padding:11px 16px;border-radius:8px 8px 0 0;cursor:pointer;font-weight:700;color:var(--muted)}.tab.active{background:var(--accent2);color:var(--accent)}
+main{padding:18px}.view{display:none}.view.active{display:block}.grid{display:grid;grid-template-columns:220px minmax(560px,1fr) 340px;gap:14px;align-items:start}.card{background:#fff;border:1px solid var(--border);border-radius:12px;padding:14px}
+.palette h4{margin:12px 0 4px;font-size:12px;color:var(--muted);text-transform:uppercase}.palette button,.btn{padding:10px 12px;border:1px solid var(--border);background:#fff;border-radius:8px;cursor:pointer}.palette button{width:100%;text-align:left;margin:4px 0}.btn.primary{background:var(--accent);color:#fff;border-color:var(--accent);font-weight:700}.btn.danger{background:var(--danger);color:#fff;border-color:var(--danger)}
+.toolbar{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}.workspace{position:relative;height:680px;border:1px solid var(--border);border-radius:12px;overflow:hidden;background:#fbfcfe;background-image:radial-gradient(#d7dde6 1px,transparent 1px);background-size:20px 20px}
+#edges{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}.node{position:absolute;width:160px;min-height:64px;background:#fff;border:2px solid #cbd5e1;border-radius:10px;padding:9px;cursor:grab;user-select:none;z-index:2}.node.selected{border-color:var(--accent);box-shadow:0 0 0 3px rgba(11,107,203,.12)}.node.warehouse{background:#f8fbff}.node .type{font-size:10px;text-transform:uppercase;color:var(--muted)}.node .name{font-weight:700;margin-top:4px}.node .sub{font-size:11px;color:var(--muted);margin-top:3px}
+.port{position:absolute;width:12px;height:12px;border-radius:50%;background:#fff;border:2px solid var(--accent);z-index:3}.port.in{left:-7px;top:26px}.port.out{right:-7px;top:26px}.port.true{right:-7px;top:15px}.port.false{right:-7px;top:40px}
+.props label,.form label{display:block;font-size:12px;font-weight:700;margin:9px 0 4px}input,select{width:100%;padding:9px;border:1px solid var(--border);border-radius:7px;font:inherit}.row{display:grid;grid-template-columns:1fr 1fr;gap:9px}.status{margin-top:10px;padding:10px;border-radius:8px;background:#eef4ff;color:#344054}.status.bad{background:#fef3f2;color:#b42318}
+.metrics{display:grid;grid-template-columns:repeat(4,minmax(140px,1fr));gap:12px}.metric{background:#fff;border:1px solid var(--border);border-radius:10px;padding:14px}.metric .v{font-size:24px;font-weight:800;margin-top:6px}.small{font-size:12px;color:var(--muted)}
+table{width:100%;border-collapse:collapse;background:#fff}th,td{padding:9px;border-bottom:1px solid #eaecf0;text-align:right;font-size:13px}th:first-child,td:first-child{text-align:left}pre{background:#101828;color:#d0d5dd;padding:12px;border-radius:8px;overflow:auto;max-height:350px}
+
+.live-grid{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:14px;align-items:start}.live-stage{position:relative;height:650px;background:#f8fafc;border:1px solid var(--border);border-radius:12px;overflow:hidden}.live-stage canvas{width:100%;height:100%;display:block}.live-controls{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.live-controls select{width:auto;min-width:110px}.live-clock{font-size:30px;font-weight:800;letter-spacing:.5px}.live-kpis{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}.live-kpi{border:1px solid var(--border);border-radius:8px;padding:9px;background:#fff}.live-kpi b{display:block;font-size:20px;margin-top:3px}.worker-list{max-height:420px;overflow:auto;margin-top:10px}.worker-row{display:grid;grid-template-columns:72px 1fr auto;gap:6px;padding:7px 0;border-bottom:1px solid #eaecf0;font-size:12px}.dot{width:9px;height:9px;border-radius:50%;display:inline-block;background:var(--accent);margin-right:5px}.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--muted);margin:7px 0}.live-note{font-size:12px;color:var(--muted);margin-top:8px}.paused{color:#b54708}.running{color:#027a48}
+@media(max-width:1150px){.grid,.live-grid{grid-template-columns:1fr}.workspace{height:620px}.metrics{grid-template-columns:1fr 1fr}}@media(max-width:600px){.metrics,.row{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header><div><h1>Warehouse Simulation Studio</h1><div style="color:#cbd5e1;font-size:12px">v0.9.2 · warehouse route network · calibrated PA2 spatial model · corrected OpenUSD transforms · live Omniverse bridge · live DES</div></div><div style="display:flex;gap:14px;align-items:center"><a href="/data" style="color:#b9dbff;font-size:12px;font-weight:700">PADC DATA & REPLAY</a><div id="modelState" style="color:#cbd5e1;font-size:12px">Ready</div></div></header>
+<div class="tabs"><button class="tab active" data-tab="operations">OPERATIONS</button><button class="tab" data-tab="live">LIVE SIMULATION</button><button class="tab" data-tab="process">PROCESS</button><button class="tab" data-tab="travel">TRAVEL MODELS</button><button class="tab" data-tab="scenario">SCENARIOS</button><button class="tab" data-tab="experiment">EXPERIMENTS</button><button class="tab" data-tab="results">RESULTS</button></div>
+<main>
+<section id="operations" class="view active">
+<div class="card form" style="max-width:980px">
+<h3>Concurrent Warehouse Runtime</h3>
+<p class="small">Model many orders, wave/waveless release, shared task pools, multiple persistent pickers, spatial aisle congestion, separate carts, and operating cost.</p>
+<div class="row"><div><label>Scenario</label><input id="rName" value="Concurrent Outbound"></div><div><label>Orders</label><input id="rOrders" type="number" value="150"></div></div>
+<div class="row"><div><label>Release mode</label><select id="rRelease"><option value="continuous">Continuous</option><option value="waveless">Waveless</option><option value="wave">Wave</option></select></div><div><label>Wave interval min</label><input id="rWave" type="number" value="120"></div></div>
+<div class="row"><div><label>Task generation</label><select id="rTaskMode"><option value="discrete_order">Discrete order</option><option value="line">Line</option><option value="zone">Zone</option><option value="batch">Batch</option></select></div><div><label>Batch size</label><input id="rBatch" type="number" value="4"></div></div>
+<div class="row"><div><label>Dispatch</label><select id="rDispatch"><option value="fifo">FIFO</option><option value="priority">Priority</option><option value="nearest">Graph Nearest (when physical twin loaded)</option><option value="same_zone">Same zone</option></select></div><div><label>Stops/order</label><input id="rStopsPerOrder" type="number" value="3"></div></div>
+<div class="row"><div><label>Pickers</label><input id="rPickers" type="number" value="10"></div><div><label>Pick carts</label><input id="rCarts" type="number" value="10"></div></div>
+<div class="row"><div><label>Release window min</label><input id="rWindow" type="number" value="480"></div><div><label>Pick sec/stop</label><input id="rPickSec" type="number" value="12"></div></div>
+<div class="row"><div><label>Travel speed ft/sec</label><input id="rSpeed" type="number" value="4" step=".1"></div><div><label>Default leg ft</label><input id="rLeg" type="number" value="140"></div></div>
+<div class="row"><div><label>Warehouse physical twin</label><select id="rPhysical"><option value="reference">Reference Warehouse</option><option value="pa2_path">PA2 Graph File</option><option value="">Legacy / No Physical Twin</option></select></div><div><label>Physical mode</label><select id="rPhysicalMode"><option value="strict">Strict (recommended)</option><option value="legacy">Allow legacy fallback</option></select></div></div>
+<div class="row"><div style="flex:2"><label>PA2 physical graph JSON path (server/local machine)</label><input id="rPa2Path" value="work\PA2\20260101_20260801\graph\pa2_physical.json"></div><div><label>Dynamic routing</label><select id="rDynamic"><option value="false">Off</option><option value="true">On</option></select></div></div>
+<div class="row"><div><label>Candidate source</label><select id="rCandidateSource"><option value="auto">Auto: historical outbound picks, then graph</option><option value="historical">Historical outbound picks only</option><option value="graph">Physical graph bins only</option></select></div><div><label>Historical PA2 data root (optional; auto-detected)</label><input id="rHistoryRoot" placeholder="work\PA2\20260101_20260801"></div></div>
+<div class="toolbar"><button class="btn" id="inspectPhysical">Validate Physical Twin</button><button class="btn" id="loadGraphPicks">Load Operational Pick Locations</button><span id="physicalStatus" class="small">Reference graph selected.</span></div><div class="row"><div><label>Aisle capacity before slowdown</label><input id="rAisleCap" type="number" value="2"></div><div><label>Slowdown per excess actor</label><input id="rCong" type="number" value=".30" step=".05"></div></div>
+<div class="row"><div><label>Picker labor $/hr</label><input id="rLabor" type="number" value="28" step=".01"></div><div><label>Cart $/hr</label><input id="rCartCost" type="number" value="2" step=".01"></div></div>
+<div><label>Candidate pick locations</label><input id="rStops" value="400/W060508,400/W073706,400/W074505,400/W122002,500/P041305,510/R021305,400/E011002,200/C101005"><div class="small" style="margin-top:4px">Physical/WMS identity uses storage type/bin (for example 400/W074505) so duplicate bin names cannot collide.</div></div>
+<div class="toolbar" style="margin-top:12px"><button class="btn primary" id="runRuntime">Run Concurrent Simulation</button><button class="btn" id="waveDemo">Wave Demo</button><button class="btn" id="wavelessDemo">Waveless Demo</button></div>
+<div id="runtimeStatus" class="status">Ready.</div>
+</div>
+<div class="metrics" style="margin-top:14px">
+<div class="metric"><div class="small">Orders complete</div><div class="v" id="rMOrders">—</div></div>
+<div class="metric"><div class="small">Tasks</div><div class="v" id="rMTasks">—</div></div>
+<div class="metric"><div class="small">Avg cycle</div><div class="v" id="rMCycle">—</div></div>
+<div class="metric"><div class="small">Avg task wait</div><div class="v" id="rMWait">—</div></div>
+<div class="metric"><div class="small">Operating cost</div><div class="v" id="rMCost">—</div></div>
+</div>
+<div class="card" style="margin-top:14px"><h3>Runtime output</h3><pre id="runtimeRaw">Run the concurrent simulation to see shared-pool and congestion results.</pre></div>
+</section>\n\n<section id="live" class="view">
+<div class="card">
+  <div class="live-controls">
+    <button class="btn primary" id="liveStart">Start / Reset</button>
+    <button class="btn" id="liveRun" disabled>▶ Run</button>
+    <button class="btn" id="liveStep" disabled>Step Event</button>
+    <label style="font-size:12px;font-weight:700;margin-left:8px">Speed</label>
+    <select id="liveSpeed"><option value="1">1× real time</option><option value="10">10×</option><option value="60" selected>60×</option><option value="300">300×</option><option value="1200">1200×</option><option value="max">MAX</option></select>
+    <span id="liveState" class="small">Not started</span>
+  </div>
+  <div class="live-note">Uses the current OPERATIONS scenario. The DES remains event-driven; the browser interpolates picker motion between DES events.</div>
+</div>
+<div class="live-grid" style="margin-top:14px">
+  <div>
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;gap:12px;align-items:end;flex-wrap:wrap">
+        <div><div class="small">Simulation clock</div><div class="live-clock" id="liveClock">00:00:00</div></div>
+        <div style="display:flex;gap:10px;align-items:end;flex-wrap:wrap"><label style="font-size:12px;font-weight:700">View <select id="liveView" style="width:auto;min-width:150px"><option value="warehouse" selected>PA2 floor overview / Full warehouse</option><option value="follow">Follow active picker</option><option value="active">Active area / routes</option></select></label><div class="legend"><span>● Picker</span><span>▰ Racks</span><span>║ Aisle</span><span>═ Cross aisle</span><span>— Active leg</span><span>·· Planned tour</span><span>○ Destination</span></div></div>
+      </div>
+      <div id="floorGeometryStatus" class="small" style="margin-top:8px;font-weight:700">Floor Geometry: not loaded</div><div class="live-stage" id="liveStage"><canvas id="liveCanvas"></canvas></div>
+    </div>
+  </div>
+  <aside class="card">
+    <h3 style="margin-top:0">Live state</h3>
+    <div class="live-kpis">
+      <div class="live-kpi"><span class="small">Orders</span><b id="liveOrders">0/0</b></div>
+      <div class="live-kpi"><span class="small">Tasks</span><b id="liveTasks">0/0</b></div>
+      <div class="live-kpi"><span class="small">Queue</span><b id="liveQueue">0</b></div>
+      <div class="live-kpi"><span class="small">Cost</span><b id="liveCost">$0</b></div>
+      <div class="live-kpi"><span class="small">Conflicts</span><b id="liveConflicts">0</b></div>
+      <div class="live-kpi"><span class="small">Blocked min</span><b id="liveBlocked">0</b></div>
+    </div>
+    <h4>Pickers</h4><div class="worker-list" id="liveWorkers"></div>
+  </aside>
+</div>
+</section>
+
+<section id="process" class="view">
+<div class="grid">
+<div class="card palette">
+  <h4>Flow</h4>
+  <button data-add="start">＋ Start</button><button data-add="decision">＋ Decision</button><button data-add="complete">＋ Complete</button>
+  <h4>Warehouse</h4>
+  <button data-add="receiving">＋ Receiving</button><button data-add="putaway">＋ Putaway</button><button data-add="replenishment">＋ Replenishment</button>
+  <button data-add="pick_tour">＋ Pick Tour / Multi-pick</button><button data-add="pack">＋ Pack</button><button data-add="stage">＋ Stage</button><button data-add="load">＋ Load</button>
+  <h4>Low-level DES</h4>
+  <button data-add="seize">＋ Seize</button><button data-add="travel">＋ Travel</button><button data-add="activity">＋ Activity</button><button data-add="release">＋ Release</button>
+  <h4>Connectors</h4>
+  <button id="connectNormal">Connect →</button><button id="connectTrue">Connect TRUE →</button><button id="connectFalse">Connect FALSE →</button><button id="cancelConnect">Cancel connector</button>
+</div>
+<div>
+  <div class="toolbar"><button class="btn primary" id="validateBtn">Validate</button><button class="btn primary" id="runBtn">Run Simulation</button><button class="btn" id="loadSample">Load Multi-pick Sample</button><button class="btn" id="clearBtn">Clear</button></div>
+  <div id="workspace" class="workspace" tabindex="0"><svg id="edges"></svg></div>
+  <div id="validation" class="status">Load the sample to see how multi-pick is modeled as one Pick Tour node.</div>
+</div>
+<div class="card props">
+  <h3>Node Properties</h3><div id="noSel" class="small">Select a node.</div>
+  <div id="props" hidden>
+    <label>Node ID</label><input id="pId"><label>Label</label><input id="pLabel">
+    <div id="resourceGroup"><label>Resource</label><select id="pResource"><option>picker</option><option>packer</option><option>dock</option><option>forklift</option></select></div>
+    <div id="travelGroup"><label>Distance ft</label><input id="pDistance" type="number" min="0"><label>Speed ft/sec</label><input id="pSpeed" type="number" min=".1" step=".1"></div>
+    <div id="durationGroup"><label>Duration type</label><select id="pDurType"><option value="fixed">fixed</option><option value="triangular">triangular</option></select><div class="row"><div><label>Min</label><input id="pMin" type="number"></div><div><label>Mode</label><input id="pMode" type="number"></div></div><label>Max / Fixed</label><input id="pMax" type="number"><label>Unit</label><select id="pUnit"><option>minutes</option><option>seconds</option></select></div>
+    <div id="pickTourGroup" hidden>
+      <label>Stops source</label><select id="pStopsSource"><option value="$pick_stops">Order pick_stops</option></select>
+      <label>Pick sequence</label><select id="pPickStrategy"><option value="as_listed">As listed</option><option value="reverse">Reverse</option></select>
+      <label>Travel Profile</label><select id="pTravelProfile"></select>
+      <label>Travel / leg (ft)</label><input id="pLegDistance" type="number" min="0">
+      <label>Return to staging (ft)</label><input id="pReturnDistance" type="number" min="0">
+      <div class="row"><div><label>Pick min sec</label><input id="pPickMin" type="number"></div><div><label>Pick mode sec</label><input id="pPickMode" type="number"></div></div>
+      <label>Pick max sec</label><input id="pPickMax" type="number">
+    </div>
+    <div id="decisionGroup"><label>Decision attribute</label><input id="pAttr" value="has_exception"></div>
+    <div class="toolbar" style="margin-top:12px"><button class="btn primary" id="applyBtn">Apply</button><button class="btn" id="nudgeLeft">←</button><button class="btn" id="nudgeRight">→</button><button class="btn" id="nudgeUp">↑</button><button class="btn" id="nudgeDown">↓</button><button class="btn danger" id="deleteBtn">Delete</button></div>
+  </div>
+</div>
+</div>
+</section>
+
+
+<section id="travel" class="view"><div class="card form" style="max-width:980px">
+<h3>Travel Model Library</h3><p class="small">Workers and equipment are separate. Observed and simulated travel are retained side-by-side. Congestion and operating cost are calculated per segment.</p>
+<div class="row"><div><label>Profile name</label><input id="tName" value="Manual Picker + Cart"></div><div><label>Movement type</label><select id="tMovement"><option value="manual">Manual</option><option value="manual_equipment">Manual + Equipment</option><option value="automated">Automated</option><option value="fixed_automation">Fixed Automation</option></select></div></div>
+<div class="row"><div><label>Pattern</label><select id="tPattern"><option value="multi_stop_tour">Multi-stop Tour</option><option value="point_to_point">Point-to-point</option><option value="round_trip">Round trip</option><option value="zone_constrained">Zone constrained</option><option value="milk_run">Milk run</option><option value="fixed_path">Fixed path</option><option value="dynamic_dispatch">Dynamic dispatch</option><option value="empty_return">Empty return</option><option value="pick_and_pass">Pick-and-pass</option></select></div><div><label>Speed ft/sec</label><input id="tSpeed" type="number" value="4" step=".1"></div></div>
+<div class="row"><div><label>Distance source</label><select id="tDistanceSource"><option>manual</option><option>warehouse_graph</option><option>historical_wms</option><option>rf_scan</option><option>rtls</option><option>telemetry</option><option>plc</option><option>simulated</option></select></div><div><label>Time source</label><select id="tTimeSource"><option>calculated</option><option>manual</option><option>historical_wms</option><option>rf_scan</option><option>rtls</option><option>telemetry</option><option>plc</option><option>simulated</option></select></div></div>
+<div class="row"><div><label>Worker resource</label><select id="tWorker"><option value="">None</option><option>picker</option><option>forklift_operator</option><option>agv_supervisor</option></select></div><div><label>Equipment resource</label><select id="tEquipment"><option value="">None</option><option>pick_cart</option><option>forklift</option><option>agv</option><option>conveyor</option><option>asrs</option><option>kardex</option></select></div></div>
+<div class="row"><div><label>Congestion enabled</label><select id="tCongestion"><option value="true">Yes</option><option value="false">No</option></select></div><div><label>Utilization factor</label><input id="tCongFactor" type="number" value=".5" step=".1"></div></div>
+<div class="row"><div><label>Base multiplier</label><input id="tBaseMult" type="number" value="1" step=".1"></div><div><label>Max multiplier</label><input id="tMaxMult" type="number" value="2" step=".1"></div></div>
+<div class="row"><div><label>Labor $/hour</label><input id="tLabor" type="number" value="28" step=".01"></div><div><label>Equipment $/hour</label><input id="tEquipCost" type="number" value="2" step=".01"></div></div>
+<div class="row"><div><label>Energy $/hour</label><input id="tEnergy" type="number" value="0" step=".01"></div><div><label>Fixed $/move</label><input id="tFixed" type="number" value="0" step=".01"></div></div>
+<div class="toolbar" style="margin-top:12px"><button class="btn primary" id="saveProfile">Add / Update Profile</button><button class="btn" id="loadTravelDefaults">Load Default Library</button></div>
+<div id="profileList"></div></div></section>
+
+<section id="scenario" class="view"><div class="card form" style="max-width:780px">
+<h3>Scenario Builder</h3>
+<div class="row"><div><label>Name</label><input id="sName"></div><div><label>Orders</label><input id="sEntities" type="number"></div></div>
+<div class="row"><div><label>Release window min</label><input id="sWindow" type="number"></div><div><label>Seed</label><input id="sSeed" type="number"></div></div>
+<div class="row"><div><label>Pickers</label><input id="sPickers" type="number"></div><div><label>Packers</label><input id="sPackers" type="number"></div></div>
+<div class="row"><div><label>Docks</label><input id="sDocks" type="number"></div><div><label>Forklifts</label><input id="sForklifts" type="number"></div></div>
+<div class="row"><div><label>Walking speed ft/sec</label><input id="sSpeed" type="number" step=".1"></div><div><label>Pick stops per order (comma separated)</label><input id="sStops" value="BIN-A,BIN-B,BIN-C"></div></div>
+<div class="toolbar" style="margin-top:12px"><button class="btn primary" id="applyScenario">Apply</button><button class="btn" id="runScenario">Run</button></div><div class="status" id="scenarioStatus">Ready.</div>
+</div></section>
+
+<section id="experiment" class="view"><div class="card form" style="max-width:760px"><h3>Experiment Builder</h3><div class="row"><div><label>Picker values</label><input id="ePickers" value="8,10,12,14"></div><div><label>Dock values</label><input id="eDocks" value="2,3,4"></div></div><button class="btn primary" id="runExperiment" style="margin-top:12px">Run Experiment</button><div class="status" id="experimentStatus">Ready.</div><div style="overflow:auto;margin-top:12px"><table id="experimentTable"></table></div></div></section>
+
+<section id="results" class="view"><div class="metrics"><div class="metric"><div class="small">Completed</div><div class="v" id="mCompleted">—</div></div><div class="metric"><div class="small">Avg cycle</div><div class="v" id="mCycle">—</div></div><div class="metric"><div class="small">Simulation end</div><div class="v" id="mEnd">—</div></div><div class="metric"><div class="small">Travel</div><div class="v" id="mTravel">—</div></div><div class="metric"><div class="small">Travel cost</div><div class="v" id="mCost">—</div></div></div><div class="card" style="margin-top:14px"><h3>Run output</h3><pre id="rawResults">Run a simulation to see results.</pre></div></section>
+</main>
+
+<script>
+const state={graph:{graph:{name:"studio_graph",nodes:[],edges:[]}},scenario:null,travelProfiles:{},selected:null,connectMode:null,connectSource:null,result:null};
+const ws=document.getElementById("workspace"),svg=document.getElementById("edges"),$=id=>document.getElementById(id),esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const warehouseTypes=new Set(["receiving","putaway","replenishment","pick_tour","pack","stage","load"]);
+function uid(t){return t+"_"+Math.random().toString(36).slice(2,7)}
+function nodeLabel(n){return n.data?.label||n.type.toUpperCase()}
+function nodeSub(n){if(n.type==="pick_tour")return "multi-stop pick tour";if(n.data?.resource)return n.data.resource;return ""}
+function defaults(type){
+ const d={label:type.replaceAll("_"," ").replace(/\b\w/g,c=>c.toUpperCase())};
+ if(type==="seize"||type==="release")d.resource="picker";
+ if(type==="travel"){d.distance_ft=200;d.speed_ft_per_sec=4;d.to="PICK"}
+ if(type==="activity"){d.unit="minutes";d.duration={fixed:1}}
+ if(type==="decision"){d.attribute="has_exception";d.operator="==";d.value=true}
+ if(type==="receiving"){d.resource="forklift";d.unit="minutes";d.duration={fixed:5}}
+ if(type==="putaway"){d.resource="forklift";d.unit="minutes";d.duration={fixed:4}}
+ if(type==="replenishment"){d.resource="forklift";d.unit="minutes";d.duration={fixed:4}}
+ if(type==="pack"){d.resource="packer";d.unit="minutes";d.duration={triangular:{min:2,mode:3,max:5}}}
+ if(type==="stage"){d.resource="";d.unit="minutes";d.duration={fixed:1}}
+ if(type==="load"){d.resource="dock";d.unit="minutes";d.duration={triangular:{min:5,mode:8,max:12}}}
+ if(type==="pick_tour"){Object.assign(d,{resource:"picker",stops:"$pick_stops",picking_strategy:"as_listed",travel_profile:"Manual Picker + Cart",distance_per_leg_ft:120,return_distance_ft:120,return_to:"STAGE",speed_ft_per_sec:4,pick_unit:"seconds",pick_duration:{triangular:{min:8,mode:12,max:20}}})}
+ return d
+}
+function addNode(type,x=80,y=80){state.graph.graph.nodes.push({id:uid(type),type,x,y,data:defaults(type)});render()}
+document.querySelectorAll("[data-add]").forEach(b=>b.addEventListener("click",()=>addNode(b.dataset.add,60+Math.random()*300,60+Math.random()*460)));
+function render(){ws.querySelectorAll(".node").forEach(n=>n.remove());state.graph.graph.nodes.forEach(n=>{const el=document.createElement("div");el.className="node"+(state.selected===n.id?" selected":"")+(warehouseTypes.has(n.type)?" warehouse":"");el.style.left=n.x+"px";el.style.top=n.y+"px";let ports='<span class="port in"></span>';if(n.type==="decision")ports+='<span class="port true"></span><span class="port false"></span>';else if(n.type!=="complete")ports+='<span class="port out"></span>';el.innerHTML=`<div class="type">${esc(n.type)}</div><div class="name">${esc(nodeLabel(n))}</div><div class="sub">${esc(nodeSub(n))}</div>${ports}`;el.addEventListener("click",e=>{e.stopPropagation();onNodeClick(n.id)});makeDraggable(el,n);ws.appendChild(el)});drawEdges();loadProps();refreshTravelProfileOptions()}
+function makeDraggable(el,n){let sx=0,sy=0,ox=0,oy=0,drag=false;el.addEventListener("pointerdown",e=>{if(e.target.classList.contains("port"))return;drag=true;sx=e.clientX;sy=e.clientY;ox=n.x;oy=n.y;el.setPointerCapture(e.pointerId)});el.addEventListener("pointermove",e=>{if(!drag)return;n.x=Math.max(0,Math.min(ws.clientWidth-165,ox+e.clientX-sx));n.y=Math.max(0,Math.min(ws.clientHeight-72,oy+e.clientY-sy));el.style.left=n.x+"px";el.style.top=n.y+"px";drawEdges()});el.addEventListener("pointerup",()=>drag=false)}
+function center(n,side="out"){let x=n.x+160,y=n.y+32;if(side==="in")x=n.x;if(side==="true"){x=n.x+160;y=n.y+21}if(side==="false"){x=n.x+160;y=n.y+46}return[x,y]}
+function drawEdges(){svg.innerHTML="";state.graph.graph.edges.forEach(e=>{const s=state.graph.graph.nodes.find(n=>n.id===e.source),t=state.graph.graph.nodes.find(n=>n.id===e.target);if(!s||!t)return;const[x1,y1]=center(s,e.label==="true"?"true":e.label==="false"?"false":"out"),[x2,y2]=center(t,"in"),mx=(x1+x2)/2,p=document.createElementNS("http://www.w3.org/2000/svg","path");p.setAttribute("d",`M ${x1} ${y1} C ${mx} ${y1}, ${mx} ${y2}, ${x2} ${y2}`);p.setAttribute("fill","none");p.setAttribute("stroke",e.label==="true"?"#067647":e.label==="false"?"#b42318":"#667085");p.setAttribute("stroke-width","2");svg.appendChild(p);if(e.label){const tx=document.createElementNS("http://www.w3.org/2000/svg","text");tx.setAttribute("x",mx);tx.setAttribute("y",(y1+y2)/2-4);tx.setAttribute("font-size","11");tx.setAttribute("fill","#475467");tx.textContent=e.label.toUpperCase();svg.appendChild(tx)}})}
+function onNodeClick(id){if(state.connectMode){if(!state.connectSource){state.connectSource=id;$("modelState").textContent="Select target node"}else if(state.connectSource!==id){state.graph.graph.edges.push({id:uid("edge"),source:state.connectSource,target:id,label:state.connectMode==="normal"?"":state.connectMode});state.connectSource=null;state.connectMode=null;$("modelState").textContent="Connector created";render()}return}state.selected=id;render()}
+ws.addEventListener("click",()=>{state.selected=null;render()});["Normal","True","False"].forEach(x=>$("connect"+x).addEventListener("click",()=>{state.connectMode=x.toLowerCase();state.connectSource=null;$("modelState").textContent="Select source node"}));$("cancelConnect").onclick=()=>{state.connectMode=null;state.connectSource=null;$("modelState").textContent="Connector cancelled"};
+
+function loadProps(){const n=state.graph.graph.nodes.find(n=>n.id===state.selected);$("noSel").hidden=!!n;$("props").hidden=!n;if(!n)return;$("pId").value=n.id;$("pLabel").value=n.data.label||"";$("pResource").value=n.data.resource||"picker";$("pDistance").value=n.data.distance_ft??0;$("pSpeed").value=n.data.speed_ft_per_sec??4;$("pUnit").value=n.data.unit||"minutes";$("pAttr").value=n.data.attribute||"has_exception";
+ const dur=n.data.duration||{fixed:1};if(dur.triangular){$("pDurType").value="triangular";$("pMin").value=dur.triangular.min;$("pMode").value=dur.triangular.mode;$("pMax").value=dur.triangular.max}else{$("pDurType").value="fixed";$("pMin").value="";$("pMode").value="";$("pMax").value=dur.fixed??1}
+ $("pickTourGroup").hidden=n.type!=="pick_tour";$("decisionGroup").hidden=n.type!=="decision";$("travelGroup").hidden=!(n.type==="travel");$("durationGroup").hidden=!(n.type==="activity"||["receiving","putaway","replenishment","pack","stage","load"].includes(n.type));$("resourceGroup").hidden=!(["seize","release","receiving","putaway","replenishment","pack","load","pick_tour"].includes(n.type));
+ if(n.type==="pick_tour"){const pd=n.data.pick_duration?.triangular||{min:8,mode:12,max:20};$("pPickStrategy").value=n.data.picking_strategy||"as_listed";$("pTravelProfile").value=n.data.travel_profile||"";$("pLegDistance").value=n.data.distance_per_leg_ft??120;$("pReturnDistance").value=n.data.return_distance_ft??120;$("pPickMin").value=pd.min;$("pPickMode").value=pd.mode;$("pPickMax").value=pd.max}
+}
+$("applyBtn").onclick=()=>{const n=state.graph.graph.nodes.find(n=>n.id===state.selected);if(!n)return;const old=n.id,newId=$("pId").value.trim()||old;if(newId!==old){state.graph.graph.edges.forEach(e=>{if(e.source===old)e.source=newId;if(e.target===old)e.target=newId});n.id=newId;state.selected=newId}n.data.label=$("pLabel").value;n.data.resource=$("pResource").value;n.data.distance_ft=Number($("pDistance").value)||0;n.data.speed_ft_per_sec=Math.max(.1,Number($("pSpeed").value)||4);n.data.unit=$("pUnit").value;n.data.attribute=$("pAttr").value||"has_exception";n.data.duration=$("pDurType").value==="triangular"?{triangular:{min:Number($("pMin").value)||0,mode:Number($("pMode").value)||0,max:Number($("pMax").value)||0}}:{fixed:Number($("pMax").value)||0};if(n.type==="pick_tour"){n.data.stops="$pick_stops";n.data.picking_strategy=$("pPickStrategy").value;n.data.travel_profile=$("pTravelProfile").value;n.data.distance_per_leg_ft=Number($("pLegDistance").value)||0;n.data.return_distance_ft=Number($("pReturnDistance").value)||0;n.data.pick_duration={triangular:{min:Number($("pPickMin").value)||0,mode:Number($("pPickMode").value)||0,max:Number($("pPickMax").value)||0}};n.data.pick_unit="seconds";n.data.return_to="STAGE"}render()};
+$("deleteBtn").onclick=()=>{if(!state.selected)return;state.graph.graph.nodes=state.graph.graph.nodes.filter(n=>n.id!==state.selected);state.graph.graph.edges=state.graph.graph.edges.filter(e=>e.source!==state.selected&&e.target!==state.selected);state.selected=null;render()};function nudge(dx,dy){const n=state.graph.graph.nodes.find(n=>n.id===state.selected);if(!n)return;n.x=Math.max(0,n.x+dx);n.y=Math.max(0,n.y+dy);render()}$("nudgeLeft").onclick=()=>nudge(-10,0);$("nudgeRight").onclick=()=>nudge(10,0);$("nudgeUp").onclick=()=>nudge(0,-10);$("nudgeDown").onclick=()=>nudge(0,10);
+
+function loadDefaultProfiles(){state.travelProfiles={
+"Manual Picker + Cart":{movement_type:"manual_equipment",pattern:"multi_stop_tour",distance_source:"warehouse_graph",time_source:"calculated",speed_ft_per_sec:4,resources:[{name:"pick_cart",quantity:1}],congestion:{enabled:true,base_multiplier:1,utilization_factor:.5,max_multiplier:2},cost:{labor_per_hour:28,equipment_per_hour:2,energy_per_hour:0,fixed_per_move:0}},
+"Forklift Putaway":{movement_type:"manual_equipment",pattern:"point_to_point",distance_source:"warehouse_graph",time_source:"calculated",speed_ft_per_sec:5.5,resources:[{name:"forklift_operator",quantity:1},{name:"forklift",quantity:1}],congestion:{enabled:true,base_multiplier:1,utilization_factor:.7,max_multiplier:2.2},cost:{labor_per_hour:32,equipment_per_hour:18,energy_per_hour:3,fixed_per_move:0}},
+"AGV Pallet Move":{movement_type:"automated",pattern:"dynamic_dispatch",distance_source:"warehouse_graph",time_source:"calculated",speed_ft_per_sec:5,resources:[{name:"agv",quantity:1}],congestion:{enabled:true,base_multiplier:1,utilization_factor:.4,max_multiplier:1.8},cost:{labor_per_hour:0,equipment_per_hour:14,energy_per_hour:2.5,fixed_per_move:0}},
+"Conveyor":{movement_type:"fixed_automation",pattern:"fixed_path",distance_source:"manual",time_source:"calculated",speed_ft_per_sec:3,resources:[{name:"conveyor",quantity:1}],congestion:{enabled:true,base_multiplier:1,utilization_factor:.8,max_multiplier:2.5},cost:{labor_per_hour:0,equipment_per_hour:8,energy_per_hour:4,fixed_per_move:0}},
+"ASRS":{movement_type:"automated",pattern:"point_to_point",distance_source:"telemetry",time_source:"calculated",speed_ft_per_sec:8,resources:[{name:"asrs",quantity:1}],congestion:{enabled:true,base_multiplier:1,utilization_factor:.3,max_multiplier:1.6},cost:{labor_per_hour:0,equipment_per_hour:35,energy_per_hour:8,fixed_per_move:0}},
+"Kardex":{movement_type:"automated",pattern:"point_to_point",distance_source:"telemetry",time_source:"calculated",speed_ft_per_sec:2,resources:[{name:"kardex",quantity:1}],congestion:{enabled:true,base_multiplier:1,utilization_factor:.2,max_multiplier:1.4},cost:{labor_per_hour:0,equipment_per_hour:12,energy_per_hour:3,fixed_per_move:0}}};renderProfiles();refreshTravelProfileOptions()}
+function renderProfiles(){const el=$("profileList");if(!el)return;el.innerHTML=Object.entries(state.travelProfiles).map(([n,p])=>`<div class="status"><b>${esc(n)}</b> · ${esc(p.movement_type)} · ${esc(p.pattern)}<br><span class="small">Resources: ${(p.resources||[]).map(x=>esc(x.name)).join(", ")||"none"} · Congestion: ${p.congestion?.enabled?"on":"off"} · Labor $/h: ${p.cost?.labor_per_hour||0} · Equipment $/h: ${p.cost?.equipment_per_hour||0}</span></div>`).join("")}
+function refreshTravelProfileOptions(){const sel=$("pTravelProfile");if(!sel)return;const cur=sel.value;sel.innerHTML=Object.keys(state.travelProfiles).map(n=>`<option>${esc(n)}</option>`).join("");if([...sel.options].some(o=>o.value===cur))sel.value=cur}
+$("loadTravelDefaults").onclick=loadDefaultProfiles;
+$("saveProfile").onclick=()=>{const name=$("tName").value.trim();if(!name)return;const rs=[];if($("tWorker").value)rs.push({name:$("tWorker").value,quantity:1});if($("tEquipment").value)rs.push({name:$("tEquipment").value,quantity:1});state.travelProfiles[name]={movement_type:$("tMovement").value,pattern:$("tPattern").value,distance_source:$("tDistanceSource").value,time_source:$("tTimeSource").value,speed_ft_per_sec:Number($("tSpeed").value)||1,resources:rs,congestion:{enabled:$("tCongestion").value==="true",base_multiplier:Number($("tBaseMult").value)||1,utilization_factor:Number($("tCongFactor").value)||0,max_multiplier:Number($("tMaxMult").value)||2},cost:{labor_per_hour:Number($("tLabor").value)||0,equipment_per_hour:Number($("tEquipCost").value)||0,energy_per_hour:Number($("tEnergy").value)||0,fixed_per_move:Number($("tFixed").value)||0}};renderProfiles();refreshTravelProfileOptions()};
+function loadSample(){loadDefaultProfiles();state.graph={graph:{name:"multi_pick_outbound",nodes:[
+{id:"start",type:"start",x:30,y:260,data:{label:"Delivery Ready"}},
+{id:"pick_tour",type:"pick_tour",x:250,y:240,data:{label:"Multi-Pick Tour",resource:"picker",stops:"$pick_stops",picking_strategy:"as_listed",travel_profile:"Manual Picker + Cart",distance_per_leg_ft:120,return_distance_ft:120,return_to:"STAGE",speed_ft_per_sec:4,pick_unit:"seconds",pick_duration:{triangular:{min:8,mode:12,max:20}}}},
+{id:"pack",type:"pack",x:500,y:240,data:{label:"Pack",resource:"packer",unit:"minutes",duration:{triangular:{min:2,mode:3,max:5}}}},
+{id:"stage",type:"stage",x:730,y:240,data:{label:"Stage",unit:"minutes",duration:{fixed:1}}},
+{id:"load",type:"load",x:950,y:240,data:{label:"Load",resource:"dock",unit:"minutes",duration:{triangular:{min:5,mode:8,max:12}}}},
+{id:"complete",type:"complete",x:1170,y:240,data:{label:"Complete"}}
+],edges:[
+{id:"e1",source:"start",target:"pick_tour",label:""},{id:"e2",source:"pick_tour",target:"pack",label:""},{id:"e3",source:"pack",target:"stage",label:""},{id:"e4",source:"stage",target:"load",label:""},{id:"e5",source:"load",target:"complete",label:""}
+]}};state.scenario={name:"Multi-Pick Baseline",seed:42,resources:{picker:{capacity:10},pick_cart:{capacity:10},packer:{capacity:5},dock:{capacity:2},forklift_operator:{capacity:3},forklift:{capacity:3},agv:{capacity:3},conveyor:{capacity:1},asrs:{capacity:1},kardex:{capacity:2}},context:{walking_speed_ft_per_sec:4,max_process_steps:10000,travel_profiles:state.travelProfiles},demand:{entities:100,release_window_minutes:480,stops:["BIN-A","BIN-B","BIN-C"],observed_travel:{"DISPATCH->BIN-A":{travel_seconds:34,capture_method:"rf_scan"},"BIN-A->BIN-B":{travel_seconds:31,capture_method:"rtls"}}}};render();renderScenario()}
+$("loadSample").onclick=loadSample;$("clearBtn").onclick=()=>{state.graph={graph:{name:"studio_graph",nodes:[],edges:[]}};state.selected=null;render()};
+async function validate(){const r=await fetch("/api/validate",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({process:state.graph})}),x=await r.json(),el=$("validation");el.className="status"+(x.valid?"":" bad");el.textContent=x.valid?(x.warnings.length?"Valid with warning: "+x.warnings.join("; "):"Process is valid."):"Invalid: "+x.errors.join("; ");return x.valid}$("validateBtn").onclick=validate;
+function renderScenario(){const s=state.scenario;if(!s)return;$("sName").value=s.name;$("sEntities").value=s.demand.entities;$("sWindow").value=s.demand.release_window_minutes;$("sSeed").value=s.seed;$("sPickers").value=s.resources.picker.capacity;$("sPackers").value=s.resources.packer.capacity;$("sDocks").value=s.resources.dock.capacity;$("sForklifts").value=s.resources.forklift?.capacity||3;$("sSpeed").value=s.context.walking_speed_ft_per_sec||4;$("sStops").value=(s.demand.stops||[]).join(",")}
+function applyScenario(){const stops=$("sStops").value.split(",").map(x=>x.trim()).filter(Boolean);state.scenario={name:$("sName").value||"Scenario",seed:Number($("sSeed").value)||42,resources:{picker:{capacity:Math.max(1,Number($("sPickers").value)||1)},packer:{capacity:Math.max(1,Number($("sPackers").value)||1)},dock:{capacity:Math.max(1,Number($("sDocks").value)||1)},forklift:{capacity:Math.max(1,Number($("sForklifts").value)||1)}},context:{walking_speed_ft_per_sec:Math.max(.1,Number($("sSpeed").value)||4),max_process_steps:10000},demand:{entities:Math.max(1,Number($("sEntities").value)||1),release_window_minutes:Math.max(0,Number($("sWindow").value)||0),stops:stops.length?stops:["BIN-A"]}};$("scenarioStatus").textContent="Scenario applied."}$("applyScenario").onclick=applyScenario;
+async function runSim(){if(!state.scenario)applyScenario();state.scenario.context.travel_profiles=state.travelProfiles;if(!(await validate()))return;const r=await fetch("/api/run",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({process:state.graph,scenario:state.scenario})}),x=await r.json();if(!r.ok){$("validation").className="status bad";$("validation").textContent=x.error;return}state.result=x;renderResults();switchTab("results")}$("runBtn").onclick=runSim;$("runScenario").onclick=runSim;
+function renderResults(){const x=state.result;if(!x)return;$("mCompleted").textContent=x.entities_completed;$("mCycle").textContent=x.avg_cycle_minutes+" min";$("mEnd").textContent=x.simulation_end_minute+" min";$("mTravel").textContent=Math.round(x.total_travel_ft).toLocaleString()+" ft";$("mCost").textContent="$"+Number(x.travel_operating_cost||0).toFixed(2);$("rawResults").textContent=JSON.stringify(x,null,2)}
+$("runExperiment").onclick=async()=>{if(!state.scenario)applyScenario();if(!(await validate()))return;const parse=id=>$(id).value.split(",").map(x=>Number(x.trim())).filter(x=>x>0).slice(0,10);$("experimentStatus").textContent="Running...";const r=await fetch("/api/experiment",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({process:state.graph,scenario:state.scenario,picker_values:parse("ePickers"),dock_values:parse("eDocks")})}),x=await r.json();if(!r.ok){$("experimentStatus").textContent=x.error;return}$("experimentStatus").textContent=`Completed ${x.runs.length} runs.`;$("experimentTable").innerHTML="<tr><th>Pickers</th><th>Docks</th><th>Avg cycle</th><th>End</th><th>Avg wait</th></tr>"+x.runs.map(z=>`<tr><td>${z.pickers}</td><td>${z.docks}</td><td>${z.avg_cycle_minutes}</td><td>${z.simulation_end_minute}</td><td>${z.avg_resource_wait_min}</td></tr>`).join("")};
+document.querySelectorAll(".tab").forEach(b=>b.addEventListener("click",()=>switchTab(b.dataset.tab)));function switchTab(id){document.querySelectorAll(".tab").forEach(b=>b.classList.toggle("active",b.dataset.tab===id));document.querySelectorAll(".view").forEach(v=>v.classList.toggle("active",v.id===id))}
+
+function runtimeScenario(){
+ const stops=$("rStops").value.split(",").map(x=>x.trim()).filter(Boolean);
+ return {
+  name:$("rName").value||"Concurrent Outbound", seed:42,
+  resources:{
+   picker:{capacity:Math.max(1,Number($("rPickers").value)||1)},
+   pick_cart:{capacity:Math.max(1,Number($("rCarts").value)||1)}
+  },
+  demand:{
+   orders:Math.max(1,Number($("rOrders").value)||1),
+   release_window_minutes:Math.max(0,Number($("rWindow").value)||0),
+   stops:stops.length?stops:["W060508"],
+   stops_per_order:Math.max(1,Number($("rStopsPerOrder").value)||1)
+  },
+  release:{
+   mode:$("rRelease").value,
+   wave_interval_minutes:Math.max(1,Number($("rWave").value)||120),
+   first_wave_minute:0
+  },
+  task_generation:{
+   mode:$("rTaskMode").value,
+   batch_size:Math.max(1,Number($("rBatch").value)||4)
+  },
+  dispatch:{mode:$("rDispatch").value},
+  picking:{
+   sequence:"as_listed", start_location:"DISPATCH", return_to:"STAGE",
+   pick_seconds_per_stop:Math.max(0,Number($("rPickSec").value)||12)
+  },
+  travel:{
+   picker_speed_ft_per_sec:Math.max(.1,Number($("rSpeed").value)||4),
+   default_leg_ft:Math.max(0,Number($("rLeg").value)||140)
+  },
+  warehouse:"PA2",
+  physical_network:$("rPhysical").value||null,
+  physical_network_path:$("rPhysical").value==="pa2_path" ? $("rPa2Path").value.trim() : null,
+  physical_mode:$("rPhysicalMode").value,
+  traffic:{dynamic_routing:$("rDynamic").value==="true",routing_occupancy_penalty_ft:60,within_capacity_slowdown:.12},
+  congestion:{
+   enabled:true,
+   aisle_capacity:Math.max(1,Number($("rAisleCap").value)||2),
+   per_extra_multiplier:Math.max(0,Number($("rCong").value)||.3),
+   max_multiplier:2.5,
+   forklift_conflict_seconds:8
+  },
+  cost:{
+   picker_labor_per_hour:Math.max(0,Number($("rLabor").value)||0),
+   pick_cart_per_hour:Math.max(0,Number($("rCartCost").value)||0),
+   travel_energy_per_hour:0
+  }
+ };
+}
+async function inspectPhysicalTwin({forceGraphPicks=false,quiet=false}={}){
+ const mode=$("rPhysical").value;
+ if(mode!=="reference" && mode!=="pa2_path"){
+  $("physicalStatus").textContent="Physical twin disabled.";
+  return {ok:true,disabled:true};
+ }
+ const path=mode==="reference"?"reference":$("rPa2Path").value.trim();
+ if(mode==="pa2_path" && !path){
+  $("physicalStatus").textContent="PA2 graph path is required.";
+  return {ok:false};
+ }
+ if(!quiet) $("physicalStatus").textContent="Validating physical twin...";
+ const current=$("rStops").value.split(",").map(x=>x.trim()).filter(Boolean);
+ const r=await fetch("/api/physical/inspect",{
+  method:"POST",headers:{"Content-Type":"application/json"},
+  body:JSON.stringify({path,warehouse:"PA2",candidate_locations:current,limit:24,candidate_source:$("rCandidateSource").value,historical_root:$("rHistoryRoot").value.trim()||null,movement_types:["601"]})
+ });
+ const x=await r.json();
+ if(!r.ok){
+  $("physicalStatus").textContent=`Invalid: ${x.error}`;
+  return {ok:false,data:x};
+ }
+ const cv=x.candidate_validation||{};
+ const invalid=[...(cv.missing||[]),...(cv.ambiguous||[])];
+ if(forceGraphPicks || !current.length || invalid.length){
+  const next=forceGraphPicks ? (x.recommended_pick_locations||[]) : (x.sanitized_candidate_locations||[]);
+  if(next.length) $("rStops").value=next.join(",");
+ }
+ const anchorText=x.logical_anchors?.DISPATCH?` · DISPATCH/STAGE → ${x.logical_anchors.DISPATCH}`:"";
+ const repaired=invalid.length?` · replaced ${invalid.length} invalid candidate${invalid.length===1?"":"s"}`:"";
+ const sourceText=x.candidate_source_used==="historical_outbound_picks"?` · candidates: historical outbound picks (${Number(x.historical?.unique_locations||0).toLocaleString()} locations / ${Number(x.historical?.matched_rows||0).toLocaleString()} pick lines)`:` · candidates: physical graph`;
+ const fc=x.floor_geometry_counts||{};const floorText=x.floor_geometry_status==='LOADED'?` · Floor Geometry: LOADED [${x.floor_geometry_fidelity||"UNKNOWN"}] (${fc.aisles||0} aisles / ${fc.zones||0} zones / ${fc.rack_blocks||0} rack bands / ${fc.cross_aisles||0} cross aisles)`:` · Floor Geometry: FALLBACK`;
+ $("physicalStatus").textContent=`Physical twin valid: ${x.nodes.toLocaleString()} nodes / ${x.edges.toLocaleString()} edges · ${x.available_pick_bins.toLocaleString()} eligible graph bins${sourceText}${repaired}${anchorText}${floorText}`;
+ return {ok:true,data:x};
+}
+$("inspectPhysical").onclick=()=>inspectPhysicalTwin();
+$("loadGraphPicks").onclick=()=>inspectPhysicalTwin({forceGraphPicks:true});
+$("rPhysical").addEventListener("change",()=>{
+ const pa2=$("rPhysical").value==="pa2_path";
+ $("rPa2Path").disabled=!pa2;
+ $("physicalStatus").textContent=pa2?"Select/enter the PA2 graph path, then validate.":($("rPhysical").value==="reference"?"Reference Warehouse selected; validate to load graph bins.":"Physical twin disabled.");
+});
+
+async function runRuntime(){
+ const pre=await inspectPhysicalTwin({quiet:true});
+ if(!pre.ok){$("runtimeStatus").className="status bad";$("runtimeStatus").textContent="Physical twin validation failed. Fix the graph/path first.";return;}
+ $("runtimeStatus").textContent="Running concurrent warehouse...";
+ const r=await fetch("/api/runtime/run",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({scenario:runtimeScenario()})});
+ const x=await r.json();
+ if(!r.ok){$("runtimeStatus").className="status bad";$("runtimeStatus").textContent=x.error;return}
+ $("runtimeStatus").className="status";
+ $("runtimeStatus").textContent=`${x.release_mode} · ${x.task_generation_mode} · ${x.dispatch_mode} · ${x.pickers} pickers · ${x.physical_mode} · ${x.physical_nodes} nodes / ${x.physical_edges} edges`;
+ $("rMOrders").textContent=`${x.orders_completed}/${x.orders}`;
+ $("rMTasks").textContent=`${x.tasks_completed}/${x.tasks_created}`;
+ $("rMCycle").textContent=x.avg_order_cycle_min+" min";
+ $("rMWait").textContent=x.avg_task_wait_min+" min";
+ $("rMCost").textContent="$"+Number(x.total_operating_cost||0).toFixed(2);
+ $("runtimeRaw").textContent=JSON.stringify(x,null,2);
+}
+$("runRuntime").onclick=runRuntime;
+$("waveDemo").onclick=()=>{$("rRelease").value="wave";$("rTaskMode").value="batch";$("rBatch").value=4;$("rDispatch").value="nearest";$("rOrders").value=180;runRuntime()};
+$("wavelessDemo").onclick=()=>{$("rRelease").value="waveless";$("rTaskMode").value="discrete_order";$("rDispatch").value="nearest";$("rOrders").value=180;runRuntime()};
+
+
+let liveSession=null, liveTimer=null, liveRunning=false, liveSnapshot=null, liveBusy=false;
+let livePrevSnapshot=null, liveTweenStart=0, liveTweenDuration=220, liveAnimFrame=null;
+const liveTrails=new Map();
+function formatSimClock(mins){const sec=Math.max(0,Math.round(Number(mins||0)*60));const h=Math.floor(sec/3600),m=Math.floor((sec%3600)/60),s=sec%60;return [h,m,s].map(x=>String(x).padStart(2,"0")).join(":")}
+function stopLiveTimer(){if(liveTimer){clearInterval(liveTimer);liveTimer=null}liveRunning=false;if($("liveRun")) $("liveRun").textContent="▶ Run"}
+function setLiveState(text,kind=""){const el=$("liveState");el.textContent=text;el.className="small "+kind}
+function cancelLiveAnimation(){if(liveAnimFrame){cancelAnimationFrame(liveAnimFrame);liveAnimFrame=null}}
+function workerMap(s){const m=new Map();(s?.workers||[]).forEach(w=>m.set(w.worker_id,w));return m}
+function lerp(a,b,t){return Number(a||0)+(Number(b||0)-Number(a||0))*t}
+function interpolatedSnapshot(t){
+ if(!livePrevSnapshot||!liveSnapshot||t>=1)return liveSnapshot;
+ const prev=workerMap(livePrevSnapshot);
+ const out={...liveSnapshot,workers:(liveSnapshot.workers||[]).map(w=>{
+   const pw=prev.get(w.worker_id);
+   if(!pw?.position||!w.position)return w;
+   return {...w,position:{...w.position,x:lerp(pw.position.x,w.position.x,t),y:lerp(pw.position.y,w.position.y,t)}};
+ })};
+ return out;
+}
+function animateLive(){
+ cancelLiveAnimation();
+ const frame=now=>{
+   if(!liveSnapshot)return;
+   const t=Math.max(0,Math.min(1,(now-liveTweenStart)/Math.max(1,liveTweenDuration)));
+   drawLive(interpolatedSnapshot(t));
+   if(t<1)liveAnimFrame=requestAnimationFrame(frame);else liveAnimFrame=null;
+ };
+ liveAnimFrame=requestAnimationFrame(frame);
+}
+async function startLive(){
+ stopLiveTimer();cancelLiveAnimation();
+ const pre=await inspectPhysicalTwin({quiet:true});
+ if(!pre.ok){setLiveState("Physical twin validation failed","paused");return}
+ setLiveState("Starting…");
+ const r=await fetch("/api/live/start",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({scenario:runtimeScenario()})});
+ const x=await r.json();
+ if(!r.ok){setLiveState(x.error||"Unable to start","paused");return}
+ liveSession=x.session_id;livePrevSnapshot=null;liveSnapshot=x.snapshot;liveTrails.clear();renderLive(liveSnapshot,false);
+ $("liveRun").disabled=false;$("liveStep").disabled=false;setLiveState("Paused","paused");
+}
+async function advanceLive(delta){
+ if(!liveSession||liveBusy)return;liveBusy=true;
+ try{
+  const r=await fetch("/api/live/advance",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({session_id:liveSession,delta_minutes:delta,max_events:50000})});
+  const x=await r.json();if(!r.ok){stopLiveTimer();setLiveState(x.error||"Runtime error","paused");return}
+  livePrevSnapshot=liveSnapshot;liveSnapshot=x.snapshot;renderLive(liveSnapshot,true);
+  if(liveSnapshot.complete){stopLiveTimer();setLiveState("Complete");}
+ }finally{liveBusy=false}
+}
+async function stepLive(){
+ if(!liveSession||liveBusy)return;stopLiveTimer();liveBusy=true;
+ try{const r=await fetch("/api/live/step",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({session_id:liveSession})});const x=await r.json();if(r.ok){livePrevSnapshot=liveSnapshot;liveSnapshot=x.snapshot;renderLive(liveSnapshot,true);setLiveState(liveSnapshot.complete?"Complete":"Paused","paused")}else setLiveState(x.error||"Step failed","paused")}finally{liveBusy=false}
+}
+function toggleLive(){
+ if(!liveSession)return;
+ if(liveRunning){stopLiveTimer();setLiveState("Paused","paused");return}
+ liveRunning=true;$("liveRun").textContent="⏸ Pause";setLiveState("Running","running");
+ const tickMs=200;liveTweenDuration=tickMs;
+ liveTimer=setInterval(()=>{const v=$("liveSpeed").value;if(v==="max") advanceLive(30);else advanceLive((Number(v)||1)*tickMs/1000/60)},tickMs)
+}
+function renderLive(s,tween=true){
+ if(!s)return;$("liveClock").textContent=formatSimClock(s.time_min);$("liveOrders").textContent=`${s.orders_completed}/${s.orders}`;$("liveTasks").textContent=`${s.tasks_completed}/${s.tasks_created}`;$("liveQueue").textContent=s.task_queue;$("liveCost").textContent="$"+Number(s.total_operating_cost||0).toFixed(2);$("liveConflicts").textContent=s.traffic_conflicts||0;$("liveBlocked").textContent=Number(s.traffic_blocked_minutes||0).toFixed(1);
+ const fc=s.floor_geometry_counts||{}, floorLoaded=s.floor_geometry_status==='LOADED';
+ $("floorGeometryStatus").textContent=floorLoaded?`Floor Geometry: LOADED · ${fc.aisles||0} aisles · ${fc.zones||0} zones · ${fc.rack_blocks||0} rack bands · ${fc.cross_aisles||0} cross aisles · ${(fc.service_areas||0)} service areas · DERIVED`:`Floor Geometry: FALLBACK · no PA2 floor geometry in live payload`;
+ $("floorGeometryStatus").style.color=floorLoaded?'#067647':'#b42318';
+ $("liveWorkers").innerHTML=(s.workers||[]).map(w=>`<div class="worker-row"><span><span class="dot"></span>${w.worker_id.replace("PICKER-","")}</span><span>${w.status}${w.destination?` → ${w.destination}`:""}</span><span>${w.tasks_completed}</span></div>`).join("");
+ liveTweenStart=performance.now();if(tween&&livePrevSnapshot)animateLive();else drawLive(s)
+}
+function finitePoint(p){return p&&Number.isFinite(Number(p.x))&&Number.isFinite(Number(p.y))}
+function percentile(a,q){if(!a.length)return 0;const x=[...a].sort((m,n)=>m-n),i=(x.length-1)*q,lo=Math.floor(i),hi=Math.ceil(i);return lo===hi?x[lo]:x[lo]*(hi-i)+x[hi]*(i-lo)}
+function focusWorker(s){return (s.workers||[]).find(w=>w.status==='TRAVELING'&&finitePoint(w.position))||(s.workers||[]).find(w=>w.status==='PICKING'&&finitePoint(w.position))||(s.workers||[]).find(w=>finitePoint(w.position))}
+function robustActivePoints(s){
+ const pts=[];(s.workers||[]).forEach(w=>{if(finitePoint(w.position))pts.push(w.position);(w.route||[]).filter(finitePoint).forEach(p=>pts.push(p));(w.tour_route||[]).filter(finitePoint).forEach(p=>pts.push(p));(liveTrails.get(w.worker_id)||[]).filter(finitePoint).forEach(p=>pts.push(p))});
+ if(pts.length<4)return pts;
+ const xs=pts.map(p=>Number(p.x)),ys=pts.map(p=>Number(p.y));const x0=percentile(xs,.03),x1=percentile(xs,.97),y0=percentile(ys,.03),y1=percentile(ys,.97);
+ const kept=pts.filter(p=>Number(p.x)>=x0&&Number(p.x)<=x1&&Number(p.y)>=y0&&Number(p.y)<=y1);return kept.length>=2?kept:pts;
+}
+function boundsFromPoints(pts,minSpan=120){
+ if(!pts.length)return null;let min_x=Math.min(...pts.map(p=>Number(p.x))),max_x=Math.max(...pts.map(p=>Number(p.x))),min_y=Math.min(...pts.map(p=>Number(p.y))),max_y=Math.max(...pts.map(p=>Number(p.y)));
+ let dx=Math.max(1,max_x-min_x),dy=Math.max(1,max_y-min_y);const cx=(min_x+max_x)/2,cy=(min_y+max_y)/2;dx=Math.max(dx,minSpan);dy=Math.max(dy,minSpan);const mx=Math.max(24,dx*.18),my=Math.max(24,dy*.18);return {min_x:cx-dx/2-mx,max_x:cx+dx/2+mx,min_y:cy-dy/2-my,max_y:cy+dy/2+my};
+}
+function computeLiveBounds(s){
+ const floor=s.floor_geometry_bounds||s.warehouse_layout?.bounds||null;
+ const full=floor||s.bounds;if(!full)return null;const mode=$("liveView")?.value||'warehouse';
+ if(mode==='warehouse')return full;
+ // Before anything moves, show the warehouse rather than synthetic picker homes.
+ const moving=(s.workers||[]).some(w=>w.status==='TRAVELING'||w.status==='PICKING');
+ if(!moving&&floor)return floor;
+ if(mode==='follow'){
+   const fw=focusWorker(s);if(fw&&finitePoint(fw.position)){
+     const pts=[fw.position];const route=(fw.route||[]).filter(finitePoint); // local route neighborhood, not remote outliers
+     if(route.length){let best=0,bd=Infinity;route.forEach((p,i)=>{const d=Math.hypot(Number(p.x)-Number(fw.position.x),Number(p.y)-Number(fw.position.y));if(d<bd){bd=d;best=i}});for(let i=Math.max(0,best-3);i<=Math.min(route.length-1,best+7);i++)pts.push(route[i]);}
+     (liveTrails.get(fw.worker_id)||[]).slice(-20).filter(finitePoint).forEach(p=>pts.push(p));return boundsFromPoints(pts,90);
+   }
+ }
+ const pts=robustActivePoints(s);return boundsFromPoints(pts,140)||full;
+}
+function coordinateHealth(s,b){
+ const pts=robustActivePoints(s);if(pts.length<2)return {ok:false,reason:'too few active coordinates'};
+ const ux=new Set(pts.map(p=>Number(p.x).toFixed(2))).size,uy=new Set(pts.map(p=>Number(p.y).toFixed(2))).size;
+ const dx=Math.max(0,b.max_x-b.min_x),dy=Math.max(0,b.max_y-b.min_y);return {ok:(ux>1||uy>1)&&Math.max(dx,dy)<50000,reason:`${ux} x-values / ${uy} y-values`};
+}
+function schematicPositions(s,w,h){
+ const workers=s.workers||[],map=new Map(),travelers=workers.filter(x=>x.status==='TRAVELING');const cols=Math.max(2,Math.ceil(Math.sqrt(workers.length))),sx=w/(cols+1),sy=Math.max(70,(h-100)/(Math.ceil(workers.length/cols)+1));workers.forEach((ww,i)=>{const col=i%cols,row=Math.floor(i/cols);map.set(ww.worker_id,{x:sx*(col+1),y:70+sy*(row+1)});});
+ travelers.forEach((ww,i)=>{const p=map.get(ww.worker_id);p.x=Math.min(w-100,120+i*80);p.y=Math.max(100,h*.55)});return map;
+}
+function drawWarehouseLayout(c,s,xy,b){
+ const layout=s.warehouse_layout;if(!layout)return;
+ c.save();
+ // Zone footprints first: a recognizable warehouse-area backdrop.
+ (layout.zones||[]).forEach(z=>{
+   if(z.max_x<b.min_x||z.min_x>b.max_x||z.max_y<b.min_y||z.min_y>b.max_y)return;
+   const p1=xy({x:z.min_x,y:z.min_y}),p2=xy({x:z.max_x,y:z.max_y});
+   const x=Math.min(p1[0],p2[0]),y=Math.min(p1[1],p2[1]),ww=Math.abs(p2[0]-p1[0]),hh=Math.abs(p2[1]-p1[1]);
+   c.fillStyle='rgba(71,84,103,.045)';c.strokeStyle='#d0d5dd';c.lineWidth=1;c.setLineDash([8,6]);c.fillRect(x,y,ww,hh);c.strokeRect(x,y,ww,hh);c.setLineDash([]);
+   if(ww>80&&hh>40){c.fillStyle='#475467';c.font='700 15px Segoe UI';c.fillText(`ZONE ${z.zone}`,x+10,y+20)}
+ });
+ // Rack bands.  Width is schematic/derived, not measured rack depth.
+ (layout.rack_blocks||[]).forEach(r=>{
+   const p1=xy({x:r.x1,y:r.y1}),p2=xy({x:r.x2,y:r.y2});const dx=p2[0]-p1[0],dy=p2[1]-p1[1],len=Math.max(1,Math.hypot(dx,dy)),nx=-dy/len,ny=dx/len;const off=r.side==='L'?10:-10;
+   c.strokeStyle='#cbd5e1';c.lineWidth=12;c.beginPath();c.moveTo(p1[0]+nx*off,p1[1]+ny*off);c.lineTo(p2[0]+nx*off,p2[1]+ny*off);c.stroke();
+   c.strokeStyle='#98a2b3';c.lineWidth=1;c.beginPath();c.moveTo(p1[0]+nx*off,p1[1]+ny*off);c.lineTo(p2[0]+nx*off,p2[1]+ny*off);c.stroke();
+ });
+ // Cross aisles are wider corridors and are explicitly inferred.
+ (layout.cross_aisles||[]).forEach(xa=>{const pts=(xa.points||[]);if(pts.length<2)return;c.beginPath();pts.forEach((p,i)=>{const q=xy(p);i?c.lineTo(q[0],q[1]):c.moveTo(q[0],q[1])});c.strokeStyle='#e4e7ec';c.lineWidth=14;c.stroke();c.strokeStyle='#98a2b3';c.lineWidth=1.5;c.setLineDash([7,5]);c.stroke();c.setLineDash([])});
+ // Aisle centerlines and labels.
+ (layout.aisles||[]).forEach(a=>{const p1=xy({x:a.x1,y:a.y1}),p2=xy({x:a.x2,y:a.y2});const len=Math.hypot(p2[0]-p1[0],p2[1]-p1[1]);c.strokeStyle='#667085';c.lineWidth=1.5;c.setLineDash([4,4]);c.beginPath();c.moveTo(...p1);c.lineTo(...p2);c.stroke();c.setLineDash([]);if(len>70){c.fillStyle='#475467';c.font='600 10px Segoe UI';c.fillText(`${a.zone}${String(a.aisle).padStart(2,'0')}`,(p1[0]+p2[0])/2+4,(p1[1]+p2[1])/2-4)}});
+ // Receiving / shipping areas inferred from GRSTAGE/SHIPPING WMS bins.
+ (layout.service_areas||[]).forEach(a=>{const p=xy(a);if(p[0]<-50||p[0]>c.canvas.clientWidth+50||p[1]<-50||p[1]>c.canvas.clientHeight+50)return;const ww=124,hh=34;c.fillStyle=a.kind==='shipping'?'#e4e7ec':'#f2f4f7';c.strokeStyle='#667085';c.lineWidth=1.5;c.fillRect(p[0]-ww/2,p[1]-hh/2,ww,hh);c.strokeRect(p[0]-ww/2,p[1]-hh/2,ww,hh);c.fillStyle='#344054';c.font='700 10px Segoe UI';c.textAlign='center';c.fillText(a.name,p[0],p[1]+4);c.textAlign='left'});
+ (layout.anchors||[]).forEach(a=>{const p=xy(a);if(p[0]<0||p[0]>c.canvas.clientWidth||p[1]<0||p[1]>c.canvas.clientHeight)return;c.fillStyle='#344054';c.fillRect(p[0]-6,p[1]-6,12,12);c.font='600 9px Segoe UI';c.fillText(a.name,p[0]+9,p[1]+3)});
+ c.restore();
+}
+function drawLive(s){
+ const canvas=$("liveCanvas"),wrap=$("liveStage"),dpr=window.devicePixelRatio||1,w=Math.max(300,wrap.clientWidth),h=Math.max(300,wrap.clientHeight);if(canvas.width!==Math.round(w*dpr)||canvas.height!==Math.round(h*dpr)){canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr)}const c=canvas.getContext("2d");c.setTransform(dpr,0,0,dpr,0,0);c.clearRect(0,0,w,h);c.fillStyle="#f8fafc";c.fillRect(0,0,w,h);
+ const b=computeLiveBounds(s);if(!b){c.fillStyle="#667085";c.font="14px Segoe UI";c.fillText("No physical coordinates available",20,30);return}
+ const health=coordinateHealth(s,b),mode=$("liveView")?.value||'warehouse',floorLoaded=s.floor_geometry_status==='LOADED'&&s.warehouse_layout;
+ c.strokeStyle="#e4e7ec";c.lineWidth=1;for(let i=1;i<10;i++){c.beginPath();c.moveTo(w*i/10,0);c.lineTo(w*i/10,h);c.stroke();c.beginPath();c.moveTo(0,h*i/10);c.lineTo(w,h*i/10);c.stroke()}
+ if(!health.ok&&mode!=='warehouse'&&!floorLoaded){
+   const pos=schematicPositions(s,w,h);c.fillStyle="#667085";c.font="12px Segoe UI";c.fillText("Schematic motion view — physical coordinates are degenerate for the active locations",12,20);
+   (s.workers||[]).forEach(worker=>{const p=pos.get(worker.worker_id);if(!p)return;const moving=worker.status==='TRAVELING';if(moving){c.beginPath();c.moveTo(p.x,p.y);c.lineTo(Math.min(w-55,p.x+120),p.y-35);c.strokeStyle="#475467";c.lineWidth=3;c.stroke();c.beginPath();c.arc(Math.min(w-55,p.x+120),p.y-35,7,0,Math.PI*2);c.strokeStyle="#667085";c.stroke()};c.beginPath();c.arc(p.x,p.y,moving?9:6,0,Math.PI*2);c.fillStyle=worker.status==='PICKING'?"#f79009":moving?"#0b6bcb":"#667085";c.fill();c.strokeStyle="#fff";c.lineWidth=2;c.stroke();c.fillStyle="#101828";c.font="600 12px Segoe UI";c.fillText(worker.worker_id.replace("PICKER-","P"),p.x+12,p.y-9)});
+ }else{
+   const pad=48,dx=Math.max(1,b.max_x-b.min_x),dy=Math.max(1,b.max_y-b.min_y),scale=Math.min((w-pad*2)/dx,(h-pad*2)/dy),ox=(w-dx*scale)/2,oy=(h-dy*scale)/2;const xy=p=>[ox+(Number(p.x)-b.min_x)*scale,h-(oy+(Number(p.y)-b.min_y)*scale)];
+   drawWarehouseLayout(c,s,xy,b);
+   (s.workers||[]).forEach(worker=>{
+     if(finitePoint(worker.position)){const tr=liveTrails.get(worker.worker_id)||[];const last=tr[tr.length-1];if(!last||Math.hypot(Number(last.x)-Number(worker.position.x),Number(last.y)-Number(worker.position.y))>.05){tr.push({x:Number(worker.position.x),y:Number(worker.position.y)});if(tr.length>80)tr.shift();liveTrails.set(worker.worker_id,tr)}}
+     const trail=liveTrails.get(worker.worker_id)||[];if(trail.length>1){c.beginPath();trail.forEach((p,i)=>{const [x,y]=xy(p);i?c.lineTo(x,y):c.moveTo(x,y)});c.strokeStyle="#c7cdd4";c.lineWidth=2;c.setLineDash([3,4]);c.stroke();c.setLineDash([])}
+     const tour=(worker.tour_route||[]).filter(finitePoint);if(tour.length>1){c.beginPath();tour.forEach((p,i)=>{const [x,y]=xy(p);i?c.lineTo(x,y):c.moveTo(x,y)});c.strokeStyle="#98a2b3";c.lineWidth=2;c.setLineDash([7,6]);c.stroke();c.setLineDash([])}
+     const route=(worker.route||[]).filter(finitePoint);if(route.length>1){c.beginPath();route.forEach((p,i)=>{const [x,y]=xy(p);i?c.lineTo(x,y):c.moveTo(x,y)});c.strokeStyle=worker.status==='TRAVELING'?"#344054":"#98a2b3";c.lineWidth=worker.status==='TRAVELING'?4:2;c.stroke();const last=xy(route[route.length-1]);c.beginPath();c.arc(last[0],last[1],7,0,Math.PI*2);c.strokeStyle="#667085";c.lineWidth=2;c.stroke()}
+     if(finitePoint(worker.position)){const [x,y]=xy(worker.position);c.beginPath();c.arc(x,y,worker.status==='TRAVELING'?9:7,0,Math.PI*2);c.fillStyle=worker.status==='PICKING'?"#f79009":worker.status==='TRAVELING'?"#0b6bcb":"#667085";c.fill();c.strokeStyle="#fff";c.lineWidth=2;c.stroke();c.fillStyle="#101828";c.font="600 12px Segoe UI";c.fillText(worker.worker_id.replace("PICKER-","P"),x+12,y-10)}
+   });
+ }
+ c.fillStyle="#667085";c.font="12px Segoe UI";const label=mode==='warehouse'?"PA2 floor overview":mode==='active'?"active routes":"follow active picker";const moving=(s.workers||[]).filter(w=>w.status==='TRAVELING').length;c.fillText(`DES ${Number(s.des_time_min||0).toFixed(2)} min · visual ${Number(s.time_min||0).toFixed(2)} min · ${s.event_count||0} events · ${moving} moving · ${label}`,12,h-12)
+}
+$("liveStart").onclick=startLive;$("liveRun").onclick=toggleLive;$("liveStep").onclick=stepLive;window.addEventListener("resize",()=>{if(liveSnapshot)drawLive(liveSnapshot)});$("liveView").addEventListener("change",()=>{if(liveSnapshot)drawLive(liveSnapshot)});
+
+loadSample();
+</script>
+<script src="/app-nav.js"></script></body></html>

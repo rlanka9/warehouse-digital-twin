@@ -1,0 +1,20 @@
+{
+  "default_horizon_seconds": 28800,
+  "horizons": {
+    "1_hour": 3600,
+    "4_hours": 14400,
+    "8_hour_shift": 28800,
+    "12_hours": 43200,
+    "24_hours": 86400
+  },
+  "continuous_demand": true,
+  "arrival_intervals_seconds": {
+    "Baseline": 42,
+    "Peak Volume": 24,
+    "Peak + 4 Pickers": 24,
+    "Forklift Traffic": 34
+  },
+  "completion_rule": "stop_at_horizon",
+  "idle_rule": "return_to_pickers_zone",
+  "restart_rule": "explicit_reset"
+}

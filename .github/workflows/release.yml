@@ -1,0 +1,38 @@
+name: Verified ZIP release
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Exact central build version (including v)
+        required: true
+        type: string
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: python -m pip install -r requirements-dev.txt
+      - run: command -v google-chrome || command -v chromium
+      - name: Run release gates
+        env:
+          EXPECTED_VERSION: ${{ inputs.version }}
+        run: python release.py --version "$EXPECTED_VERSION" --min-tests 396 --out dist
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: release-logs
+          path: dist/*.log
+      - uses: actions/upload-artifact@v4
+        with:
+          name: verified-release
+          path: dist/*.zip
+          if-no-files-found: error

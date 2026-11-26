@@ -1,0 +1,4 @@
+extends: baseline.yaml
+name: Baseline + 4 Pickers
+resources:
+  picker: {capacity: 14}

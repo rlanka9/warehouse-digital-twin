@@ -1,0 +1,23 @@
+process:
+  name: outbound_order
+  entity_type: order
+  steps:
+    - {id: wait_picker, type: seize, resource: picker}
+    - {id: travel_pick, type: travel, to: PICK, distance_ft: 450, speed_ft_per_sec: 4.0}
+    - id: pick
+      type: delay
+      unit: seconds
+      duration: {triangular: {min: 8, mode: 12, max: 20}}
+    - {id: travel_pack, type: travel, to: PACK, distance_ft: 250, speed_ft_per_sec: 4.0}
+    - {id: release_picker, type: release, resource: picker}
+    - {id: wait_packer, type: seize, resource: packer}
+    - id: pack
+      type: delay
+      duration: {triangular: {min: 2, mode: 3, max: 5}}
+    - {id: release_packer, type: release, resource: packer}
+    - {id: wait_dock, type: seize, resource: dock}
+    - id: load
+      type: delay
+      duration: {triangular: {min: 5, mode: 8, max: 12}}
+    - {id: release_dock, type: release, resource: dock}
+    - {id: complete, type: complete}

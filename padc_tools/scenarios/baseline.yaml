@@ -1,0 +1,35 @@
+name: PA2-like Baseline
+seed: 42
+
+resources:
+  pickers: 8
+  packers: 3
+  docks: 2
+
+travel:
+  picker_speed_ft_per_sec: 4.0
+
+process_times:
+  pick_fixed_seconds: 12
+  pick_per_line_seconds: 8
+  packing_minutes: 3.0
+  loading_minutes: 8.0
+
+demand:
+  orders: 300
+  release_window_minutes: 480
+  zones:
+    W: 0.43
+    P: 0.20
+    R: 0.21
+    E: 0.11
+    C: 0.05
+  distance_to_pick_ft:
+    min: 80
+    max: 900
+  distance_to_stage_ft:
+    min: 100
+    max: 650
+  pick_lines:
+    min: 1
+    max: 5

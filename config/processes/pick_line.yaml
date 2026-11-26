@@ -1,0 +1,19 @@
+process:
+  name: pick_line
+  entity_type: order
+  steps:
+    - id: travel_to_bin
+      type: travel
+      strategy: fixed_distance
+      distance_ft: 120
+      speed_ft_per_sec: 4.0
+      to: "$current_pick_stop"
+
+    - id: pick
+      type: delay
+      unit: seconds
+      duration:
+        triangular:
+          min: 8
+          mode: 12
+          max: 20

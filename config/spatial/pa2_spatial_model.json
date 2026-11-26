@@ -1,0 +1,131 @@
+{
+  "warehouse": "PA2",
+  "version": "0.9.2",
+  "units": "feet",
+  "fidelity": "CALIBRATED_SCHEMATIC",
+  "source_note": "Calibrated from the user-provided PA2 floor-plan image. Relative placement/topology only; validate physical dimensions before engineering use.",
+  "canvas": {
+    "width": 920,
+    "height": 690
+  },
+  "blocks": {
+    "E": {
+      "x": 38,
+      "y": 35,
+      "width": 230,
+      "height": 220,
+      "orientation": "vertical",
+      "label": "E"
+    },
+    "W": {
+      "x": 292,
+      "y": 32,
+      "width": 230,
+      "height": 225,
+      "orientation": "vertical",
+      "label": "W"
+    },
+    "P": {
+      "x": 42,
+      "y": 290,
+      "width": 230,
+      "height": 275,
+      "orientation": "vertical",
+      "label": "P"
+    },
+    "R": {
+      "x": 330,
+      "y": 295,
+      "width": 200,
+      "height": 270,
+      "orientation": "vertical",
+      "label": "R"
+    }
+  },
+  "service_areas": [
+    {
+      "id": "PACK",
+      "label": "PACK / STAGE",
+      "kind": "pack",
+      "x": 555,
+      "y": 385,
+      "width": 135,
+      "height": 95
+    },
+    {
+      "id": "SHIPPING",
+      "label": "SHIPPING",
+      "kind": "shipping",
+      "x": 555,
+      "y": 500,
+      "width": 135,
+      "height": 60
+    },
+    {
+      "id": "RECEIVING",
+      "label": "RECEIVING / GR",
+      "kind": "receiving",
+      "x": 700,
+      "y": 315,
+      "width": 150,
+      "height": 165
+    },
+    {
+      "id": "SUPPORT",
+      "label": "SUPPORT / OTHER",
+      "kind": "support",
+      "x": 555,
+      "y": 45,
+      "width": 295,
+      "height": 300
+    }
+  ],
+  "anchors": {
+    "DISPATCH": {
+      "x": 622,
+      "y": 525
+    },
+    "STAGE": {
+      "x": 622,
+      "y": 455
+    },
+    "SHIPPING": {
+      "x": 622,
+      "y": 525
+    },
+    "RECEIVING": {
+      "x": 775,
+      "y": 430
+    }
+  },
+  "cross_aisles": [
+    {
+      "id": "MAIN_H1",
+      "x1": 35,
+      "y1": 270,
+      "x2": 535,
+      "y2": 270
+    },
+    {
+      "id": "MAIN_H2",
+      "x1": 35,
+      "y1": 575,
+      "x2": 535,
+      "y2": 575
+    },
+    {
+      "id": "CENTRAL_V",
+      "x1": 282,
+      "y1": 30,
+      "x2": 282,
+      "y2": 575
+    },
+    {
+      "id": "PACK_LINK",
+      "x1": 535,
+      "y1": 455,
+      "x2": 690,
+      "y2": 455
+    }
+  ]
+}

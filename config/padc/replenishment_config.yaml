@@ -1,0 +1,14 @@
+replenishment:
+  default_capacity_units: 500
+  storage_type_capacity:
+    "200": 400
+    "210": 400
+    "400": 300
+    "410": 250
+    "500": 800
+    "510": 600
+    "520": 500
+    "915": 200
+  round_trip_factor: 2.0
+  handling_seconds_per_replenishment: 90
+  initial_fill_counts_as_replenishment: false

@@ -1,0 +1,78 @@
+{
+  "generated_moves": 5,
+  "historical_picks_covered": 15,
+  "estimated_travel_savings_ft": 1376.0,
+  "moves": [
+    {
+      "material": "000000000000033461",
+      "source_bin": "W012006",
+      "target_bin": "W090105",
+      "source_storage_type": "400",
+      "target_zone": "W",
+      "material_total_picks": 28,
+      "source_bin_picks": 2,
+      "source_distance_ft": 288.0,
+      "target_distance_ft": 168.0,
+      "expected_savings_per_pick_ft": 120.0,
+      "expected_source_bin_savings_ft": 240.0
+    },
+    {
+      "material": "1-160759-1",
+      "source_bin": "E021111",
+      "target_bin": "E030109",
+      "source_storage_type": "410",
+      "target_zone": "E",
+      "material_total_picks": 21,
+      "source_bin_picks": 2,
+      "source_distance_ft": 360.0,
+      "target_distance_ft": 308.0,
+      "expected_savings_per_pick_ft": 52.0,
+      "expected_source_bin_savings_ft": 104.0
+    },
+    {
+      "material": "2-520263-2",
+      "source_bin": "R071004A",
+      "target_bin": "R050101A",
+      "source_storage_type": "510",
+      "target_zone": "R",
+      "material_total_picks": 21,
+      "source_bin_picks": 2,
+      "source_distance_ft": 216.0,
+      "target_distance_ft": 168.0,
+      "expected_savings_per_pick_ft": 48.0,
+      "expected_source_bin_savings_ft": 96.0
+    },
+    {
+      "material": "2-520183-2",
+      "source_bin": "R062804",
+      "target_bin": "R050101T",
+      "source_storage_type": "510",
+      "target_zone": "R",
+      "material_total_picks": 21,
+      "source_bin_picks": 6,
+      "source_distance_ft": 276.0,
+      "target_distance_ft": 168.0,
+      "expected_savings_per_pick_ft": 108.0,
+      "expected_source_bin_savings_ft": 648.0
+    },
+    {
+      "material": "2238155-1",
+      "source_bin": "R042203",
+      "target_bin": "R050105",
+      "source_storage_type": "510",
+      "target_zone": "R",
+      "material_total_picks": 21,
+      "source_bin_picks": 3,
+      "source_distance_ft": 264.0,
+      "target_distance_ft": 168.0,
+      "expected_savings_per_pick_ft": 96.0,
+      "expected_source_bin_savings_ft": 288.0
+    }
+  ],
+  "outputs": {
+    "scenario_moves": "config\\scenario_moves.csv",
+    "selection_detail": "config\\scenario_moves_selection_detail.csv",
+    "diagnostics": "config\\scenario_moves_diagnostics.csv"
+  },
+  "caveat": "V1 checks empty target + same storage type + shorter lane distance. It does not yet validate bin capacity, SKU dimensions, weight, replenishment requirements, or material compatibility."
+}

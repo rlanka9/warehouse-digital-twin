@@ -1,0 +1,14 @@
+{
+  "schema": "warehouse-layout-anchor-v51.2B",
+  "warehouse": "PA2",
+  "source": "LAGP_R_complete.XLSX structure profile",
+  "note": "Template only. Start/end coordinates must be selected against the authoritative Designer layout/drawing before geometry is generated.",
+  "coordinate_space": "LAYOUT_IMAGE_PX",
+  "anchors": [
+    {"anchor_id":"R-CORRIDOR-01","structure_ids":["ST:PA2:510:A01","ST:PA2:510:A02"],"start":null,"end":null,"side_by_structure":{"ST:PA2:510:A01":"RIGHT","ST:PA2:510:A02":"LEFT"},"confirmed":false},
+    {"anchor_id":"R-CORRIDOR-02","structure_ids":["ST:PA2:510:A03","ST:PA2:510:A04"],"start":null,"end":null,"side_by_structure":{"ST:PA2:510:A03":"RIGHT","ST:PA2:510:A04":"LEFT"},"confirmed":false},
+    {"anchor_id":"R-CORRIDOR-03","structure_ids":["ST:PA2:510:A05","ST:PA2:510:A06"],"start":null,"end":null,"side_by_structure":{"ST:PA2:510:A05":"RIGHT","ST:PA2:510:A06":"LEFT"},"confirmed":false},
+    {"anchor_id":"R-CORRIDOR-04","structure_ids":["ST:PA2:510:A07","ST:PA2:510:A08"],"start":null,"end":null,"side_by_structure":{"ST:PA2:510:A07":"RIGHT","ST:PA2:510:A08":"LEFT"},"confirmed":false}
+  ],
+  "important": "The odd/even pairing above reflects previously validated PA2 R-zone convention and remains reviewable in the UI; the mapper itself does not globally hard-code this rule."
+}

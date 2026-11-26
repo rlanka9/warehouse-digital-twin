@@ -1,0 +1,6 @@
+material,source_bin,target_bin,source_storage_type,target_zone,material_total_picks,source_bin_picks,source_distance_ft,target_distance_ft,expected_savings_per_pick_ft,expected_source_bin_savings_ft
+000000000000033461,W012006,W090105,400,W,28,2,288.0,168.0,120.0,240.0
+1-160759-1,E021111,E030109,410,E,21,2,360.0,308.0,52.0,104.0
+2-520263-2,R071004A,R050101A,510,R,21,2,216.0,168.0,48.0,96.0
+2-520183-2,R062804,R050101T,510,R,21,6,276.0,168.0,108.0,648.0
+2238155-1,R042203,R050105,510,R,21,3,264.0,168.0,96.0,288.0

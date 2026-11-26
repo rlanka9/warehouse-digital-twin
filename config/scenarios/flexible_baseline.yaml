@@ -1,0 +1,18 @@
+name: Flexible Baseline
+seed: 42
+process: ../processes/outbound_flexible.yaml
+
+resources:
+  picker: {capacity: 10}
+  packer: {capacity: 5}
+  dock: {capacity: 2}
+
+context:
+  walking_speed_ft_per_sec: 4.0
+  max_process_steps: 10000
+
+demand:
+  entities: 300
+  release_window_minutes: 480
+  stops: ["BIN-A", "BIN-B", "BIN-C"]
+  exception_every: 25

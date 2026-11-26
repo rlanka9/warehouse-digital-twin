@@ -1,0 +1,14 @@
+PyYAML>=6.0,<7
+pytest>=8.0,<9
+fastapi>=0.110
+uvicorn>=0.29
+httpx>=0.27
+networkx>=3.3,<4
+pandas>=2.2,<3
+openpyxl>=3.1,<4
+python-dateutil>=2.9,<3
+python-dotenv>=1.0,<2
+streamlit>=1.42
+plotly>=5.24
+# Optional: pyrfc requires SAP NetWeaver RFC SDK.
+# Optional: mysql-connector-python for MySQL persistence.

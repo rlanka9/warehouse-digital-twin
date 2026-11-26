@@ -1,0 +1,25 @@
+{
+  "profiles": [
+    {
+      "name": "PA2 Baseline Run",
+      "demand_profile": "Baseline Waveless",
+      "supply_profile": "All 10 Resources",
+      "horizon_seconds": 28800,
+      "seed": 42
+    },
+    {
+      "name": "Wave 40 / 10 Resources",
+      "demand_profile": "Wave 40 / 30m",
+      "supply_profile": "All 10 Resources",
+      "horizon_seconds": 28800,
+      "seed": 42
+    },
+    {
+      "name": "Peak / 8 Resources",
+      "demand_profile": "Peak Waveless",
+      "supply_profile": "8 Resources",
+      "horizon_seconds": 28800,
+      "seed": 42
+    }
+  ]
+}

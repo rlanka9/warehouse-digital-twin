@@ -1,0 +1,23 @@
+warehouse: PA2
+
+column_spacing_ft: 4.0
+aisle_pitch_ft: 12.0
+bin_access_ft: 3.0
+
+zone_exit_pair:
+  E:
+  W:
+  P:
+  R:
+
+pack_approach_ft:
+  E: 300
+  W: 160
+  P: 300
+  R: 160
+
+lane_capacity_per_window:
+  AISLE:
+  CROSS_AISLE:
+  ZONE_EXIT:
+  PACK_APPROACH:

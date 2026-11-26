@@ -1,0 +1,2 @@
+# v0.23.0 Unified Studio
+The mature PA2 lane-showcase is restored as the primary browser shell while Python DES is authoritative for synthetic demand. `/unified-studio` uses `POST /api/v023/run`. Run/Pause/Step/Reset replay Python events; browser only interpolates positions. Demand, resource and run settings rebuild the Python run. Historical data is intentionally excluded. The Experiments dialog is still the v0.21 analytical approximation and is explicitly not yet the Python DES experiment runner.

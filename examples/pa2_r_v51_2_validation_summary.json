@@ -1,0 +1,25 @@
+{
+  "source_file": "LAGP_R_complete.XLSX",
+  "validation_date": "2026-11-07",
+  "rows_read": 4210,
+  "structure_inferred": 4191,
+  "wms_xy_maintained": 0,
+  "candidate_structures": 10,
+  "review_items": 19,
+  "coordinate_policy": {
+    "mode": "AUTO",
+    "result": "ZERO_XY_TREATED_AS_MISSING",
+    "reason": "All 4210 observed X/Y pairs were 0/0"
+  },
+  "storage_type_510_structures": [
+    {"aisle": 1, "locations": 114},
+    {"aisle": 2, "locations": 654},
+    {"aisle": 3, "locations": 736},
+    {"aisle": 4, "locations": 573},
+    {"aisle": 5, "locations": 660},
+    {"aisle": 6, "locations": 565},
+    {"aisle": 7, "locations": 564},
+    {"aisle": 8, "locations": 301}
+  ],
+  "note": "This summary validates WMS structure inference only. It does not claim physical X/Y placement; layout anchors are required for v51.2B geometry."
+}

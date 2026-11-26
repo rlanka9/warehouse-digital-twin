@@ -1,0 +1,1 @@
+v0.25.40.2: Wall-clock based simulation advancement; 1x is one simulation second per real second (subject to server responsiveness). Explicit DES event stepping remains. Forklift selection and current task metadata/edge progress inspector. No layout changes.

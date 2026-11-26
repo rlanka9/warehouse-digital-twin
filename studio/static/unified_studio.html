@@ -1,0 +1,408 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PA2 Warehouse Simulation</title><!-- PA2 Lane-Based Warehouse Simulation · +50% Volume compatibility -->
+<style>
+:root{--bg:#071923;--panel:#08283a;--line:#155477;--text:#e8f4fb;--muted:#8fb0c2;--cyan:#38a9e8;--green:#46d486;--red:#ff6171;--amber:#f2b632;--orange:#ff8738}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:12px "Segoe UI",Arial,sans-serif}
+header{height:58px;display:flex;align-items:center;gap:18px;padding:7px 14px;border-bottom:1px solid var(--line);background:#072437}
+.brand{min-width:330px}.brand h1{font-size:22px;margin:0}.brand div{font-size:13px}
+.control{display:flex;align-items:center;gap:8px}.control select,.control button{background:#06243a;color:white;border:1px solid #17608c;border-radius:5px;padding:7px 12px}
+button.run{background:#079b82}button.pause{background:#0b56ad}.spacer{flex:1}.clock{min-width:260px;text-align:right}
+.main{display:grid;grid-template-columns:minmax(760px,1fr) 340px;gap:8px;padding:8px;align-items:start}.leftcol,.rightcol{display:flex;flex-direction:column;gap:8px}.leftwidgets{display:grid;grid-template-columns:minmax(150px,.8fr) minmax(210px,1fr) minmax(220px,1fr) minmax(300px,1.8fr);gap:8px;align-items:start}
+.card{background:#082437;border:1px solid #135778;border-radius:6px;overflow:hidden}.card h3{margin:0;padding:7px 10px;background:#0b3048;font-size:15px}
+.floorwrap{padding:5px;align-self:start;height:max-content}.floor{display:block;width:100%;height:auto;background:#081820}
+.zone{fill:#0b202b;stroke:#54b7d7;stroke-width:1}.rack{fill:#4b565d;stroke:#c6d1d6;stroke-width:.65}.aisle{fill:#102c39}
+.zoneLetter{font-size:29px;font-weight:800;fill:#fff}.laneBase{fill:#102a36;stroke:#6f8b99;stroke-width:1}
+.divider{stroke:#d9ca65;stroke-width:1;stroke-dasharray:7 5}.fwd{fill:#50dc91;font-size:17px}.rev{fill:#ff6574;font-size:17px}
+.intersection{fill:#a87d00;stroke:#ffd84e;stroke-width:1.2}.picker{fill:#259bd8;stroke:#dff7ff;stroke-width:1.5}.fork{fill:#f0782b;stroke:#fff2df;stroke-width:1.3}
+.connector{stroke:#d9e2e7;stroke-width:3;stroke-linecap:round}.connectorBusy{stroke:#f2b632;stroke-width:4}.route{fill:none;stroke:#42b7ff;stroke-width:2.4;stroke-dasharray:6 4}.servicePack{fill:#8a6505;stroke:#ffc53d}.serviceShip{fill:#1e6b35;stroke:#62df83}
+.metricTable,.dataTable{width:100%;border-collapse:collapse}.metricTable td,.metricTable th,.dataTable td,.dataTable th{padding:5px 8px;border-bottom:1px solid #15435b;text-align:left}
+.metricTable th,.dataTable th{background:#0d3851}.good{color:#58df8c}.warn{color:#ffc23d}.bad{color:#ff6574}.muted{color:var(--muted)}
+.events{height:300px;overflow:auto}.selectedTabs{display:grid;grid-template-columns:repeat(4,1fr);gap:3px;padding:7px}.selectedTabs span{background:#0a3550;padding:7px;text-align:center;border-radius:3px}.selectedTabs span.active{background:#0759a8}
+.bottom{display:grid;grid-template-columns:280px 290px 290px minmax(300px,1fr);gap:8px;padding:0 8px 8px}
+.legend{padding:8px;line-height:22px}.sw{display:inline-block;width:23px;height:8px;margin-right:7px;vertical-align:middle}.trend{height:175px;width:100%}.small{font-size:10px;color:#89a9b9}.footerNote{padding:4px 9px;color:#7798aa}
+@media(max-width:1100px){.main{grid-template-columns:1fr}.bottom{grid-template-columns:1fr 1fr}}@media(max-width:700px){.bottom{grid-template-columns:1fr}header{height:auto;flex-wrap:wrap}.brand{min-width:100%}}
+.resourceActor{cursor:pointer}.resourceActor circle{fill:#24a9e6;stroke:#fff;stroke-width:1.4}.resourceActor text{fill:#fff;font-size:8px;font-weight:800;text-anchor:middle;dominant-baseline:central;pointer-events:none}.taskLabel{fill:#d8f4ff;font-size:7px;font-weight:650;text-anchor:middle;paint-order:stroke;stroke:#08293a;stroke-width:2px;pointer-events:none}@media(max-width:1150px){.main{grid-template-columns:1fr}.leftwidgets{grid-template-columns:repeat(2,minmax(0,1fr))}.rightcol{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}}
+@media(max-width:760px){.leftwidgets,.rightcol{grid-template-columns:1fr}}
+</style></head>
+<body>
+<header>
+<div class="brand"><h1>PA2 Warehouse Simulation</h1><div>Operations Studio · <b style="color:#46d486">LIVE SIMULATION</b> · Scenario Modeling + Operational Analytics</div></div><a href="/designer" style="color:#68d5ff;text-decoration:none;font-weight:700;border:1px solid #2f7898;padding:7px 10px;border-radius:5px">Warehouse Layout Designer →</a><a href="/experiments" style="margin-left:auto;color:#68d5ff;text-decoration:none;font-weight:700;border:1px solid #2f7898;padding:7px 10px;border-radius:5px">Scenario Experiments →</a>
+<div class="control">Scenario:
+<select id="scenario"><option value="base">Baseline</option><option value="peak">Peak Volume</option><option value="labor">Peak + 4 Pickers</option><option value="fork">Forklift Traffic</option></select></div>
+<div class="control">Speed:<select id="speed"><option value="1">1x</option><option value="10" selected>10x</option><option value="20">20x</option><option value="60">60x</option></select></div>
+<div class="control">Horizon:<select id="horizon"><option value="3600">1 hour</option><option value="14400">4 hours</option><option value="28800" selected>8-hour shift</option><option value="43200">12 hours</option><option value="86400">24 hours</option></select></div>
+<div class="control"><button class="run" id="run">▶ Run</button><button class="pause" id="pause">Ⅱ Pause</button><button id="step">≫ Step</button><button id="reset">Reset</button><button id="experimentBtn">Experiments</button><button id="runConfigBtn">Run Config</button><button id="demandBtn">Demand</button><button id="resourcesBtn">Resources</button></div>
+<div class="spacer"></div><div class="clock">Sim Time&nbsp;&nbsp; <b id="clock">10:00:00</b><br><span class="muted">Elapsed&nbsp;&nbsp; <span id="elapsed">00:00:00</span> · <b id="runState">READY</b></span></div>
+</header>
+
+<div class="main">
+<div class="leftcol">
+<div class="card floorwrap">
+<svg class="floor" viewBox="0 0 1000 650">
+<g id="zones"></g><g id="mainlanes"></g><g id="racks"></g><g id="connectors"></g><g id="routes"></g><g id="actors"></g>
+</svg>
+<div class="small">Operational topology based on the approved PA2 visual reference. Storage aisles are no-passing resources. Main corridors are two opposing directional lanes shared by pickers and forklifts. CALIBRATED_SCHEMATIC pending field/CAD validation.</div>
+</div>
+<div class="leftwidgets">
+<div class="card"><h3>Legend</h3><div class="legend">
+<div><span class="sw" style="background:#4b565d"></span>Rack / Storage</div><div><span class="sw" style="background:#259bd8"></span>Picker + Cart</div>
+<div><span class="sw" style="background:#f0782b"></span>Forklift</div><div><span class="sw" style="background:#50dc91"></span>Main Lane (→)</div>
+<div><span class="sw" style="background:#ff6574"></span>Main Lane (←)</div><div><span class="sw" style="background:#a87d00"></span>Intersection</div>
+<div><span class="sw" style="background:#8a6505"></span>Pack Zone</div><div><span class="sw" style="background:#1e6b35"></span>Ship Zone</div></div></div>
+<div class="card"><h3>Picker Queue (at Pickers Zone)</h3><table class="dataTable"><thead><tr><th>Status</th><th>Count</th></tr></thead><tbody>
+<tr><td>Orders Waiting</td><td id="pqOrders">0</td></tr><tr><td>Pickers Idle</td><td id="pqIdle">0</td></tr>
+<tr><td>Pickers Working</td><td id="pqWorking">0</td></tr></tbody></table>
+<h3 style="margin-top:8px">Unassigned Task Queue</h3><div style="max-height:150px;overflow:auto"><table class="dataTable"><thead><tr><th>Task</th><th>Bin</th><th>Wait</th></tr></thead><tbody id="taskQueueRows"><tr><td colspan="3" class="muted">No waiting tasks</td></tr></tbody></table></div>
+<h3 style="margin-top:8px">Aisle Queue Status</h3><div style="max-height:170px;overflow:auto"><table class="dataTable"><thead><tr><th>Aisle</th><th>Inside</th><th>Waiting</th></tr></thead><tbody id="queues"></tbody></table></div></div>
+<div class="card"><h3>Lane Utilization</h3><table class="dataTable"><thead><tr><th>Lane</th><th>Utilization</th><th>Status</th></tr></thead><tbody id="lanes"></tbody></table></div>
+<div class="card"><h3>Throughput Trend</h3><svg class="trend" viewBox="0 0 420 175">
+<line x1="42" y1="145" x2="405" y2="145" stroke="#557486"/><line x1="42" y1="18" x2="42" y2="145" stroke="#557486"/>
+<line x1="42" y1="82" x2="405" y2="82" stroke="#244b5c" stroke-dasharray="3 4"/>
+<text x="5" y="18" fill="#9ab4c2">Picks/hr</text><text id="trendMax" x="5" y="32" fill="#9ab4c2">0</text>
+<text id="trendMid" x="8" y="86" fill="#9ab4c2">0</text><text x="24" y="149" fill="#9ab4c2">0</text>
+<text id="trendEnd" x="365" y="165" fill="#9ab4c2">0h</text>
+<polyline id="trend" fill="none" stroke="#1aa8ff" stroke-width="3" stroke-linejoin="round" points=""/>
+<g id="trendDots"></g></svg></div>
+
+</div>
+</div>
+<div class="rightcol">
+<div class="card"><h3>Key Metrics</h3><table class="metricTable"><thead><tr><th>Metric</th><th>Value</th><th>Target</th></tr></thead><tbody>
+<tr><td>Orders Completed</td><td id="orders">0</td><td>–</td></tr><tr><td>Picks Completed</td><td id="picks">0</td><td>–</td></tr>
+<tr><td>Picks per Hour</td><td id="pph">0</td><td>–</td></tr><tr><td>Avg Travel Distance (ft)</td><td id="dist">0</td><td>–</td></tr>
+<tr><td>Avg Pick Cycle Time (min)</td><td id="cycle">0</td><td>–</td></tr><tr><td>Picker Utilization</td><td id="pUtil">0%</td><td>70–85%</td></tr>
+<tr><td>Forklift Utilization</td><td id="fUtil">0%</td><td>60–80%</td></tr><tr><td>Aisle Queue (avg)</td><td id="qavg">0</td><td>&lt; 2</td></tr>
+<tr><td>Orders Waiting</td><td id="orderQ">0</td><td>–</td></tr>
+<tr><td>Orders Arrived</td><td id="arrived">0</td><td>–</td></tr>
+<tr><td>Shift Progress</td><td id="progress">0%</td><td>100%</td></tr>
+<tr><td>Simulation Clock</td><td id="simClockMetric">00:00:00</td><td>Horizon</td></tr>
+<tr><td>Idle @ Pickers Zone</td><td id="idleP">0</td><td>–</td></tr>
+</tbody></table></div>
+<div class="card" style="margin-top:8px"><h3>Event Stream</h3><div class="events"><table class="dataTable"><thead><tr><th>Time</th><th>Actor</th><th>Event</th></tr></thead><tbody id="events"></tbody></table></div></div>
+<div class="card" style="margin-top:8px"><h3>Selected Entity</h3><div class="selectedTabs"><span class="active">Picker</span><span>Forklift</span><span>Lane</span><span>Aisle</span></div><table class="metricTable" id="selected"><tbody><tr><td colspan="2" class="muted">Click an actor in the warehouse.</td></tr></tbody></table><div style="margin-top:12px"><b>Resource Task Monitor</b><table id="taskMonitor" class="dataTable" style="width:100%;margin-top:6px"><thead><tr><th>Resource</th><th>Current Task</th><th>Order</th></tr></thead><tbody></tbody></table></div></div>
+</div>
+</div>
+</div>
+
+<div class="footerNote">PA2 operational rules: no passing / no opposing entry in storage aisles · two-way middle/vertical corridors · bottom warehouse edge is NOT a picking lane · shared picker/forklift traffic · explicit Receiving, compact Pickers, Pack and Ship zones · idle picker/forklift resources return to Pickers Zone when the order queue is empty.</div>
+
+<div id="experimentModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.72);z-index:1003;align-items:center;justify-content:center"><div style="width:min(1050px,96vw);max-height:90vh;overflow:auto;background:#08293a;border:1px solid #2f7898;border-radius:6px;padding:14px"><div style="display:flex;justify-content:space-between"><div><b style="font-size:18px">Experiment Runner</b><div class="muted">Compare demand/supply combinations using the same simulation assumptions and seed.</div></div><button id="experimentClose">Close</button></div><div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin-top:12px"><label>Experiment Name<input id="expName" value="PA2 Capacity Comparison" style="width:100%"></label><label>Horizon<select id="expHorizon" style="width:100%"><option value="3600">1 hour</option><option value="14400">4 hours</option><option value="28800" selected>8 hours</option></select></label><label>Seed<input id="expSeed" type="number" value="42" min="1" style="width:100%"></label></div><div class="card" style="margin-top:12px;padding:10px"><b>Runs</b><div class="muted">Each row is an independent scenario. Add/remove rows before running the experiment.</div><table id="expRuns" style="width:100%;margin-top:8px"><thead><tr><th>Run</th><th>Demand</th><th>Supply</th><th></th></tr></thead><tbody></tbody></table><div style="margin-top:8px"><button id="expAddRun">+ Add Run</button></div></div><div style="display:flex;gap:8px;align-items:center;margin-top:12px"><button id="expRunAll" class="run">Run Experiment</button><button id="expClear">Clear Results</button><span id="expStatus" class="muted">READY</span></div><div class="card" style="margin-top:12px;padding:10px"><b>Comparison Results</b><table id="expResults" style="width:100%;margin-top:8px"><thead><tr><th>Run</th><th>Demand</th><th>Resources</th><th>Arrived</th><th>Completed</th><th>Throughput/hr</th><th>End Backlog</th><th>Avg Cycle</th><th>Avg Util.</th><th>Aisle Wait</th><th>Distance</th></tr></thead><tbody></tbody></table></div></div></div>
+<div id="runConfigModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:1002;align-items:center;justify-content:center"><div style="width:min(820px,95vw);background:#08293a;border:1px solid #2f7898;border-radius:6px;padding:14px"><div style="display:flex;justify-content:space-between"><div><b style="font-size:18px">Run Configuration</b><div class="muted">Combine demand + supply + horizon into a named simulation run.</div></div><button id="runConfigClose">Close</button></div><div style="display:grid;grid-template-columns:1.2fr 1fr;gap:10px;margin-top:14px"><label>Run Name<input id="rcName" value="PA2 Baseline Run" style="width:100%"></label><label>Horizon<select id="rcHorizon" style="width:100%"><option value="3600">1 hour</option><option value="14400">4 hours</option><option value="28800">8-hour shift</option><option value="43200">12 hours</option><option value="86400">24 hours</option></select></label><label>Demand Profile<select id="rcDemand" style="width:100%"></select></label><label>Supply Profile<select id="rcSupply" style="width:100%"></select></label><label>Random Seed<input id="rcSeed" type="number" min="1" value="42" style="width:100%"></label><label>Playback Speed<select id="rcSpeed" style="width:100%"><option value="1">1x</option><option value="4">20x</option><option value="10">60x</option></select></label></div><div id="rcSummary" class="card" style="margin-top:12px;padding:10px"></div><div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px"><button id="rcSave">Save Profile</button><button id="rcDelete">Delete</button><button id="rcApply">Apply & Reset Run</button></div></div></div>
+<div id="demandModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.68);z-index:1001;align-items:center;justify-content:center"><div style="width:min(760px,94vw);background:#08293a;border:1px solid #2f7898;border-radius:6px;padding:14px"><div style="display:flex;justify-content:space-between;gap:12px"><div><b style="font-size:18px">Demand · Order Injection</b><div class="muted">Independent from picker supply. Configure continuous arrivals or waves.</div></div><button id="demandClose">Close</button></div><div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:14px"><label>Release Mode<select id="demandMode" style="width:100%"><option value="waveless">Waveless / Continuous</option><option value="wave">Wave</option></select></label><label>Initial Backlog<input id="demandInitial" type="number" min="0" value="8" style="width:100%"></label><label class="wavelessField">Orders / Hour<input id="demandRate" type="number" min="0" value="86" style="width:100%"></label><label class="wavelessField">Arrival Pattern<select id="demandPattern" style="width:100%"><option value="fixed">Fixed interval</option><option value="random">Randomized interval</option></select></label><label class="waveField">Wave Size<input id="demandWaveSize" type="number" min="1" value="40" style="width:100%"></label><label class="waveField">Wave Every (min)<input id="demandWaveEvery" type="number" min="1" value="30" style="width:100%"></label><label class="waveField">First Wave After (min)<input id="demandWaveDelay" type="number" min="0" value="0" style="width:100%"></label></div><div class="card" style="margin-top:12px;padding:10px"><b>Synthetic Zone Mix (%)</b><div class="muted">Controls where generated tasks are placed across the full modeled PA2 aisle set.</div><div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:8px"><label>E<input id="mixE" type="number" min="0" value="20" style="width:100%"></label><label>W<input id="mixW" type="number" min="0" value="40" style="width:100%"></label><label>P<input id="mixP" type="number" min="0" value="25" style="width:100%"></label><label>R<input id="mixR" type="number" min="0" value="15" style="width:100%"></label></div></div>
+<div class="card" style="margin-top:12px;padding:10px"><b>Manual Task Injection</b><div class="muted">Inject one or more tasks into the active run at the current simulation time.</div><div style="display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin-top:8px"><label>Zone<select id="manualZone" style="width:100%"><option>E</option><option selected>W</option><option>P</option><option>R</option></select></label><label>Aisle<input id="manualAisle" type="number" value="7" min="0" max="13" style="width:100%"></label><label>Column<input id="manualColumn" type="number" value="45" min="1" max="98" style="width:100%"></label><label>Level<input id="manualLevel" type="number" value="5" min="1" max="99" style="width:100%"></label><label>Qty Tasks<input id="manualQty" type="number" value="1" min="1" max="50" style="width:100%"></label><label>&nbsp;<button id="manualInject" style="width:100%">Inject Now</button></label></div><div id="manualStatus" class="muted" style="margin-top:6px">No manual tasks injected.</div></div>
+<div id="demandSummary" class="muted" style="margin-top:12px"></div><div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px"><button id="demandDefaults">Reset Defaults</button><button id="demandApply">Apply to Run</button></div></div></div>
+<div id="resourceModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.68);z-index:1000;align-items:center;justify-content:center"><div style="width:min(1120px,94vw);max-height:88vh;overflow:auto;background:#08293a;border:1px solid #2f7898;border-radius:6px;padding:14px"><div style="display:flex;justify-content:space-between"><div><b style="font-size:18px">Supply · Picking Resources</b><div class="muted">Combined picker + forklift bundles. Efficiency affects travel and handling.</div></div><button id="resourceClose">Close</button></div><table class="dataTable" style="width:100%;margin-top:10px"><thead><tr><th>Enabled</th><th>Resource</th><th>Base Speed ft/s</th><th>Efficiency</th><th>Effective Speed</th><th>Pick sec</th><th>Confirm sec</th><th>Align sec</th><th>Sec/Level</th><th>Pack Drop sec</th><th>Zones</th></tr></thead><tbody id="resourceRows"></tbody></table><div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px"><button id="resourceDefaults">Reset Defaults</button><button id="resourceApply">Apply to Run</button></div></div></div>
+<script>
+const NS="http://www.w3.org/2000/svg", zones=document.querySelector("#zones"), racks=document.querySelector("#racks"), lanesG=document.querySelector("#mainlanes"), actorsG=document.querySelector("#actors"),connG=document.querySelector("#connectors");
+const Z={E:[35,30,300,235],W:[365,30,330,235],P:[35,325,300,260],R:[395,325,300,260]};
+const counts={E:9,W:13,P:9,R:8}, A={}; let actors=[],orderQueue=[],running=false,completed=false,last=performance.now(),sim=0,orders=0,picks=0,travel=0,trend=[],nextOrder=1,demandAcc=0,ordersArrived=0,stallFrames=0,lastTrendSample=-30;const DEFAULT_DEMAND={mode:"waveless",initialBacklog:8,ratePerHour:86,pattern:"fixed",waveSize:40,waveEveryMin:30,waveDelayMin:0};let demandConfig=(()=>{try{return {...DEFAULT_DEMAND,...JSON.parse(localStorage.getItem("pa2DemandConfig")||"{}")}}catch(e){return {...DEFAULT_DEMAND}}})();let nextWaveAt=0,wavesReleased=0;const DEFAULT_RUN={name:"PA2 Baseline Run",demandProfile:"Current Demand",supplyProfile:"Current Supply",horizon:28800,seed:42,speed:10};let runConfig=(()=>{try{return {...DEFAULT_RUN,...JSON.parse(localStorage.getItem("pa2RunConfig")||"{}")}}catch(e){return {...DEFAULT_RUN}}})();let savedRuns=(()=>{try{return JSON.parse(localStorage.getItem("pa2RunProfiles")||"[]")}catch(e){return []}})();const DEFAULT_RESOURCES=Array.from({length:10},(_,i)=>({id:"P"+String(i+1).padStart(2,"0")+" + FL"+String(i+1).padStart(2,"0"),picker:"P"+String(i+1).padStart(2,"0"),forklift:"FL"+String(i+1).padStart(2,"0"),enabled:true,baseSpeed:Number((3.7+(i%5)*.15).toFixed(2)),efficiency:Number((.82+(i%6)*.025).toFixed(3)),basePick:12,confirm:4,alignBase:4,levelSeconds:2.5,dropBase:18,zones:["E","W","P","R"]}));let resourceConfig=JSON.parse(localStorage.getItem("pa2ResourceConfig")||"null")||JSON.parse(JSON.stringify(DEFAULT_RESOURCES));resourceConfig.forEach(r=>{if(r.alignBase==null)r.alignBase=4;if(r.levelSeconds==null)r.levelSeconds=2.5;if(r.dropBase==null)r.dropBase=18});
+// v0.25.6: consume the warehouse package activated by Warehouse Layout Designer.
+try{const aw=JSON.parse(localStorage.getItem("activeWarehouseSimulation")||"null");if(aw){window.ACTIVE_WAREHOUSE_PACKAGE=aw;demandConfig={...demandConfig,ratePerHour:Number(aw.demand?.orders_per_hour??demandConfig.ratePerHour),mode:aw.demand?.release_mode==="waves"?"wave":"waveless"};let n=Math.max(0,Number(aw.supply?.pickers??resourceConfig.length));resourceConfig=Array.from({length:n},(_,i)=>{let base=JSON.parse(JSON.stringify(DEFAULT_RESOURCES[i%DEFAULT_RESOURCES.length]));base.id="P"+String(i+1).padStart(2,"0")+" + FL"+String(i+1).padStart(2,"0");base.picker="P"+String(i+1).padStart(2,"0");base.forklift="FL"+String(i+1).padStart(2,"0");base.baseSpeed=Number(aw.supply?.picker_speed_ft_s??base.baseSpeed);return base});let brand=document.querySelector('.brand div');if(brand)brand.innerHTML=`Operations Studio · <b style="color:#46d486">${aw.warehouse_name}</b> · ACTIVE DESIGN`;}}catch(e){}
+function effectiveSpeed(r){return Math.max(.1,r.baseSpeed*r.efficiency)}function effectiveDuration(base,r){return base/Math.max(.05,r.efficiency)}
+function S(tag,a,p){let e=document.createElementNS(NS,tag);Object.entries(a||{}).forEach(([k,v])=>e.setAttribute(k,v));(p||zones).appendChild(e);return e}
+Object.entries(Z).forEach(([z,v])=>{S("rect",{x:v[0],y:v[1],width:v[2],height:v[3],class:"zone"});let t=S("text",{x:v[0]+v[2]/2-12,y:v[1]+v[3]/2,class:"zoneLetter"});t.textContent=z});
+function makeRacks(z){let [x,y,w,h]=Z[z],n=counts[z],gap=w/(n+1);for(let i=0;i<n;i++){let num=z==="E"?8-i:i+1,id=z+String(num).padStart(2,"0"),ax=x+gap*(i+1);A[id]={id,z,x:ax,y1:y+38,y2:y+h-12,occ:null,q:[],connOcc:null,connQ:[]};S("rect",{x:ax-9,y:y+38,width:6,height:h-50,class:"rack"},racks);S("rect",{x:ax+3,y:y+38,width:6,height:h-50,class:"rack"},racks);S("rect",{x:ax-3,y:y+38,width:6,height:h-50,class:"aisle"},racks);let t=S("text",{x:ax-5,y:y+28,fill:"#fff","font-size":"11"},racks);t.textContent=num}}
+["E","W","P","R"].forEach(makeRacks);
+Object.values(A).forEach(a=>{let upper=a.z==="E"||a.z==="W",mouthY=upper?a.y2:a.y1,roadY=upper?278:310;a.connectorEl=S("line",{x1:a.x,y1:roadY,x2:a.x,y2:mouthY,class:"connector","data-aisle":a.id},connG);});
+function corridor(x,y,w,h,ori){S("rect",{x,y,width:w,height:h,class:"laneBase"},lanesG);if(ori==="H"){S("line",{x1:x,y1:y+h/2,x2:x+w,y2:y+h/2,class:"divider"},lanesG);for(let xx=x+35;xx<x+w;xx+=85){let a=S("text",{x:xx,y:y+11,class:"fwd"},lanesG);a.textContent="→";let b=S("text",{x:xx+28,y:y+27,class:"rev"},lanesG);b.textContent="←"}}else{S("line",{x1:x+w/2,y1:y,x2:x+w/2,y2:y+h,class:"divider"},lanesG);for(let yy=y+45;yy<y+h;yy+=80){let a=S("text",{x:x+5,y:yy,class:"fwd"},lanesG);a.textContent="↓";let b=S("text",{x:x+20,y:yy+24,class:"rev"},lanesG);b.textContent="↑"}}}
+corridor(35,278,660,32,"H");corridor(342,30,32,555,"V");
+S("rect",{x:755,y:400,width:130,height:55,class:"servicePack"},zones);let pt=S("text",{x:790,y:433,class:"label"},zones);pt.textContent="Pack Zone";
+S("rect",{x:770,y:72,width:100,height:38,fill:"none",stroke:"#f2b632","stroke-width":"2","stroke-dasharray":"6 4"},zones);let pzt=S("text",{x:785,y:96,fill:"#f2b632","font-weight":"700","font-size":"12"},zones);pzt.textContent="Pickers Zone";
+S("rect",{x:755,y:505,width:130,height:50,class:"serviceShip"},zones);let st=S("text",{x:790,y:535,class:"label"},zones);st.textContent="Ship Zone";
+let rt=S("text",{x:135,y:618,class:"label"},zones);rt.textContent="Receiving Zone";
+[[342,278]].forEach(p=>S("rect",{x:p[0]-6,y:p[1]-6,width:44,height:44,class:"intersection"},lanesG));
+const PTS={C:[358,294],EAST:[695,294],PICKERS:[820,91],PACK:[820,427],SHIP:[820,530],REC:[200,610]};
+function binColumn(bin){let m=String(bin).match(/[A-Za-z](\d{2})(\d{2})(\d{2})$/);return m?Number(m[2]):50}
+function isBinPoint(o,p){
+ if(!o||!p||!o.target||!o.bin)return false;
+ let a=A[o.target];if(!a)return false;
+ let upper=a.z==="E"||a.z==="W",entryY=upper?a.y2:a.y1;
+ let depth=pickDepth(a,o.bin)[1];
+ return Math.abs(p[0]-a.x)<0.75&&Math.abs(p[1]-depth)<0.75&&Math.abs(depth-entryY)>0.25
+}
+function binLevel(bin){let m=String(bin).match(/[A-Za-z](\d{2})(\d{2})(\d{2})$/);return m?Math.max(1,Number(m[3])):1}
+function pickProcessSeconds(o){let r=o.resource,level=binLevel(o.bin);return effectiveDuration(r.alignBase+(level-1)*r.levelSeconds+r.basePick+r.confirm,r)}
+function dropProcessSeconds(o){return effectiveDuration(o.resource.dropBase,o.resource)}
+function beginActivity(o,state,seconds,msg){o.state=state;o.activityRemaining=Math.max(0,seconds);addEvent(o.id,msg+" · "+o.activityRemaining.toFixed(1)+" sim sec")}
+
+function pickDepth(a,bin){let f=Math.max(.08,Math.min(.96,(binColumn(bin)-1)/98)),upper=a.z==="E"||a.z==="W",entryY=upper?a.y2:a.y1,endY=upper?a.y1:a.y2;return [a.x,entryY+(endY-entryY)*f]}
+function routeFor(id,bin){let a=A[id],upper=a.z==="E"||a.z==="W",entry=[a.x,upper?a.y2:a.y1],pick=pickDepth(a,bin);return [PTS.EAST,[a.x,294],entry,pick,entry,[a.x,294],PTS.EAST,PTS.PACK]}
+function randA(){let k=Object.keys(A);return k[Math.floor(Math.random()*k.length)]}
+function addEvent(actor,event){let tr=document.createElement("tr");tr.innerHTML="<td>"+time(sim)+"</td><td>"+actor+"</td><td>"+event+"</td>";let e=document.querySelector("#events");e.prepend(tr);while(e.children.length>35)e.removeChild(e.lastChild)}
+function actorFromResource(r){let shape=S("g",{class:"resourceActor"},actorsG);S("circle",{r:9},shape);let label=S("text",{x:0,y:.5},shape);label.textContent=r.picker.replace(/^P0?/,"P");let taskLabel=S("text",{x:0,y:18,class:"taskLabel"},shape);let o={id:r.picker,displayId:r.id,kind:"PICKER",resource:r,target:null,path:[PTS.PICKERS],seg:0,t:0,state:"IDLE @ PICKERS ZONE",wait:0,distance:0,shape,taskLabel,held:null,order:null,activityRemaining:0,pickProcessed:false,dropProcessed:false,currentTask:"Idle · Pickers Zone",routePhase:"IDLE"};shape.onclick=()=>select(o);return o}
+function binForAisle(id){let col=1+Math.floor(Math.random()*98),lvl=1+Math.floor(Math.random()*6);return id+String(col).padStart(2,"0")+String(lvl).padStart(2,"0")}
+function enqueueOrder(source="ARRIVAL"){let target=randA(),o={id:"O"+String(nextOrder++).padStart(4,"0"),target,bin:binForAisle(target),releaseSource:source,releaseTime:sim};orderQueue.push(o);ordersArrived++}
+function injectOrders(n,source){n=Math.max(0,Math.floor(Number(n)||0));for(let i=0;i<n;i++)enqueueOrder(source);if(n>0)addEvent("DEMAND","Injected "+n+" orders · "+source)}
+let rngState=42;function setSeed(v){rngState=(Math.max(1,Math.floor(Number(v)||42))>>>0)}function simRandom(){rngState=(1664525*rngState+1013904223)>>>0;return rngState/4294967296}
+function randomizedInterval(mean){return -Math.log(Math.max(.000001,simRandom()))*mean}
+function resetDemandClock(){demandAcc=0;wavesReleased=0;nextWaveAt=Math.max(0,Number(demandConfig.waveDelayMin)||0)*60}
+function processDemand(sd){if(demandConfig.mode==="wave"){let every=Math.max(60,(Number(demandConfig.waveEveryMin)||30)*60),guard=0;while(sim>=nextWaveAt&&guard++<100){wavesReleased++;injectOrders(demandConfig.waveSize,"WAVE "+wavesReleased);nextWaveAt+=every}return}let rate=Math.max(0,Number(demandConfig.ratePerHour)||0);if(rate<=0)return;let mean=3600/rate;demandAcc+=sd;if(demandConfig.pattern==="random"){if(!processDemand.nextRandom)processDemand.nextRandom=randomizedInterval(mean);let guard=0;while(demandAcc>=processDemand.nextRandom&&guard++<1000){demandAcc-=processDemand.nextRandom;injectOrders(1,"WAVELESS");processDemand.nextRandom=randomizedInterval(mean)}}else{let guard=0;while(demandAcc>=mean&&guard++<1000){demandAcc-=mean;injectOrders(1,"WAVELESS")}}}
+function currentPosition(o){
+ if(!o.path||!o.path.length)return PTS.PICKERS;
+ if(o.seg>=o.path.length-1)return o.path[o.path.length-1];
+ let a=o.path[o.seg],b=o.path[o.seg+1];
+ if(!a||!b)return a||b||PTS.PICKERS;
+ return [a[0]+(b[0]-a[0])*o.t,a[1]+(b[1]-a[1])*o.t]
+}
+function assign(o){
+ if(!orderQueue.length)return false;
+ let job=orderQueue.shift(),start=currentPosition(o);
+ o.order=job.id;o.target=job.target;o.bin=job.bin;o.pickProcessed=false;o.dropProcessed=false;o.routePhase="TO_BIN";
+ // Start from the resource's ACTUAL current location. Never teleport via Pickers Zone.
+ o.path=[start,PTS.EAST,...routeFor(job.target,job.bin)];
+ o.seg=0;o.t=0;o.state="Traveling";
+ addEvent(o.id,"Assigned "+job.id+" / "+job.target+" from current location");return true
+}
+function returnHome(o){
+ let start=currentPosition(o);
+ o.order=null;o.target=null;o.bin=null;o.routePhase="RETURN_HOME";
+ // Physical return: Pack/current position -> travel corridor -> Pickers Zone.
+ o.path=[start,PTS.EAST,PTS.PICKERS];o.seg=0;o.t=0;o.state="RETURNING TO PICKERS ZONE";
+ addEvent(o.id,"No queued order · returning to Pickers Zone")
+}
+function xy(o,x,y){o.shape.setAttribute("transform","translate("+x+","+y+")")}
+function reset(){setSeed(runConfig.seed);running=false;completed=false;sim=orders=picks=travel=0;ordersArrived=0;trend=[];lastTrendSample=-30;orderQueue=[];let tp=document.querySelector("#trend");if(tp)tp.setAttribute("points","");let td=document.querySelector("#trendDots");if(td)td.innerHTML="";nextOrder=1;demandAcc=0;processDemand.nextRandom=0;resetDemandClock();actorsG.innerHTML="";actors=[];Object.values(A).forEach(a=>{a.occ=null;a.q=[];a.connOcc=null;a.connQ=[]});resourceConfig.filter(r=>r.enabled).forEach(r=>actors.push(actorFromResource(r)));injectOrders(demandConfig.initialBacklog,"INITIAL BACKLOG");actors.forEach(o=>{xy(o,PTS.PICKERS[0]+(simRandom()*22-11),PTS.PICKERS[1]+(simRandom()*12-6));assign(o)});addEvent("SYS","Simulation reset · "+actors.length+" picker + forklift resources");update()}
+function move(o,dt){
+ let budget=Math.max(0,dt), guard=0;
+ while(budget>0 && guard++<40){
+   if(o.activityRemaining>0){
+     let used=Math.min(budget,o.activityRemaining);o.activityRemaining-=used;budget-=used;
+     if(o.activityRemaining>0)return;
+     if(o.state==="PICKING AT BIN"){o.state="Traveling";o.routePhase="FROM_BIN";addEvent(o.id,"Pick process complete at "+o.bin+" · leaving bin")}
+     else if(o.state==="DROPPING AT PACK"){o.state="AT PACK";o.routePhase="AT_PACK";addEvent(o.id,"Pack drop process complete · ready for dispatch")}
+     if(budget<=0)return
+   }
+   if(o.state==="IDLE @ PICKERS ZONE"){assign(o);return}
+   if(o.state==="RETURNING TO PICKERS ZONE"&&orderQueue.length){
+     addEvent(o.id,"New queued order received while returning");
+     assign(o);return
+   }
+   if(o.seg>=o.path.length-1){
+     if(o.routePhase==="FROM_BIN"&&!o.dropProcessed){
+       o.dropProcessed=true;
+       beginActivity(o,"DROPPING AT PACK",dropProcessSeconds(o),"Position + unload "+(o.order||"job")+" at Pack Zone");
+       return
+     }
+     if(o.state==="RETURNING TO PICKERS ZONE"){
+       o.state="IDLE @ PICKERS ZONE";o.routePhase="IDLE";o.path=[PTS.PICKERS];o.seg=0;o.t=0;
+       xy(o,PTS.PICKERS[0],PTS.PICKERS[1]);
+       addEvent(o.id,"Arrived at Pickers Zone · idle");
+       assign(o);return;
+     }
+     orders++;picks+=1+Math.floor(Math.random()*4);
+     if(o.held&&A[o.held]){let z=A[o.held];z.occ=null;z.connOcc=null;if(z.connectorEl)z.connectorEl.setAttribute("class","connector");o.held=null}
+     addEvent(o.id,"Dropped "+(o.order||"job")+" at Pack Zone");
+     if(orderQueue.length){o.order=null;assign(o)}else{returnHome(o)}
+     return;
+   }
+   let a=o.path[o.seg],b=o.path[o.seg+1],ta=o.target?A[o.target]:null;
+   if(!a||!b){o.seg=o.path.length;continue}
+   let dx=b[0]-a[0],dy=b[1]-a[1],len=Math.hypot(dx,dy);
+   if(len<0.001){o.seg++;o.t=0;continue}
+   let enter=false;
+   if(ta&&!o.held){
+     let upper=ta.z==="E"||ta.z==="W",entryY=upper?ta.y2:ta.y1;
+     enter=Math.abs(b[0]-ta.x)<0.5&&Math.abs(b[1]-entryY)<0.5;
+   }
+   if(enter){
+     if((ta.connOcc&&ta.connOcc!==o.id)||(ta.occ&&ta.occ!==o.id)){
+       o.state="Waiting at connector";/* Waiting for aisle */o.wait+=budget;
+       if(!ta.connQ.includes(o.id))ta.connQ.push(o.id);
+       return;
+     }
+     ta.connOcc=o.id;ta.occ=o.id;o.held=ta.id;ta.connQ=ta.connQ.filter(x=>x!==o.id);
+     if(ta.connectorEl)ta.connectorEl.setAttribute("class","connectorBusy");
+     o.state="Picking";addEvent(o.id,"Entered "+ta.id+" via connector to "+o.bin+" / column "+binColumn(o.bin));
+   }
+   let speed=effectiveSpeed(o.resource), remaining=1-o.t, needed=(remaining*len)/speed;
+   let used=Math.min(budget,needed);o.t+=used*speed/len;o.distance+=used*speed;travel+=used*speed;budget-=used;
+   let q=Math.min(1,o.t);xy(o,a[0]+dx*q,a[1]+dy*q);
+   if(o.t>=0.999999){
+     o.seg++;o.t=0;let cur=o.path[o.seg];
+     if(o.routePhase==="TO_BIN"&&!o.pickProcessed&&isBinPoint(o,cur)){
+       o.pickProcessed=true;o.routePhase="FROM_BIN";
+       let dwell=pickProcessSeconds(o);
+       beginActivity(o,"PICKING AT BIN",dwell,"Forklift align + pick "+o.bin+" · level "+binLevel(o.bin));
+       return
+     }
+     if(o.held&&ta&&cur){
+       let upper=ta.z==="E"||ta.z==="W",entryY=upper?ta.y2:ta.y1;
+       let atEntry=Math.abs(cur[0]-ta.x)<0.5&&Math.abs(cur[1]-entryY)<0.5,next=o.path[o.seg+1];
+       let leaving=atEntry&&next&&(Math.abs(next[0]-ta.x)>0.5||Math.abs(next[1]-entryY)>0.5);
+       if(leaving){ta.occ=null;ta.connOcc=null;if(ta.connectorEl)ta.connectorEl.setAttribute("class","connector");o.held=null;o.state="Traveling";addEvent(o.id,"Exited aisle "+ta.id+" via connector")}
+     }
+   } else return;
+ }
+}
+function taskText(o){
+ if(o.state==="PICKING AT BIN")return "Picking · "+(o.bin||"Bin")+" · "+Math.ceil(o.activityRemaining)+" sim sec";
+ if(o.state==="DROPPING AT PACK")return "Dropping · Pack · "+Math.ceil(o.activityRemaining)+" sim sec";
+ if(o.state==="AT PACK")return "Dispatching · Pack";
+ if(o.state==="RETURNING TO PICKERS ZONE")return "Return · Pickers Zone";
+ if(o.state==="IDLE @ PICKERS ZONE")return "Idle · Pickers Zone";
+ if(o.state==="Waiting at connector"||o.state==="Waiting for aisle")return "Waiting · "+(o.target||"Aisle");
+ if(o.state==="Traveling"){
+   if(o.held)return "Travel · "+(o.bin||o.target||"Pick");
+   return "Travel · "+(o.target||"Pick")
+ }
+ return o.state||"Idle"
+}
+function refreshTask(o){o.currentTask=taskText(o);if(o.taskLabel)o.taskLabel.textContent=o.currentTask}
+function select(o){document.querySelector("#selected").innerHTML="<tbody><tr><td>ID</td><td>"+o.id+"</td></tr><tr><td>Status</td><td class='good'>"+o.state+"</td></tr><tr><td>Current Task</td><td>"+taskText(o)+"</td></tr><tr><td>Activity Remaining</td><td>"+(o.activityRemaining>0?o.activityRemaining.toFixed(1)+" sim sec":"-")+"</td></tr><tr><td>Order</td><td>"+(o.order||"-")+"</td></tr><tr><td>Bin</td><td>"+(o.bin||"-")+"</td></tr><tr><td>Bin Column</td><td>"+(o.bin?binColumn(o.bin):"-")+"</td></tr><tr><td>Bin Level</td><td>"+(o.bin?binLevel(o.bin):"-")+"</td></tr><tr><td>Pick Service</td><td>"+(o.bin?pickProcessSeconds(o).toFixed(1)+" sec":"-")+"</td></tr><tr><td>Pack Drop</td><td>"+dropProcessSeconds(o).toFixed(1)+" sec</td></tr><tr><td>Current target</td><td>"+o.target+"</td></tr><tr><td>Type</td><td>"+o.kind+"</td></tr><tr><td>Travelled (ft)</td><td>"+Math.round(o.distance)+"</td></tr><tr><td>Total wait</td><td>"+o.wait.toFixed(1)+" sec</td></tr></tbody>";document.querySelector("#routes").innerHTML='<polyline class="route" points="'+o.path.slice(o.seg).map(p=>p.join(",")).join(" ")+'"/>'}
+function time(t){let s=(36000+Math.floor(t))%86400;return [Math.floor(s/3600),Math.floor(s/60)%60,s%60].map(x=>String(x).padStart(2,"0")).join(":")}
+function update(){actors.forEach(refreshTask);let tm=document.querySelector("#taskMonitor tbody");if(tm)tm.innerHTML=actors.map(o=>"<tr><td>"+o.id+"</td><td>"+taskText(o)+"</td><td>"+(o.order||"-")+"</td></tr>").join("");clock.textContent=time(sim);elapsed.textContent=time(sim-36000);document.querySelector("#orders").textContent=orders;document.querySelector("#picks").textContent=picks;document.querySelector("#pph").textContent=sim?Math.round(picks/(sim/3600)*10)/10:0;document.querySelector("#dist").textContent=orders?Math.round(travel/orders):0;document.querySelector("#cycle").textContent=orders?Math.max(4,Math.round((sim/Math.max(1,orders))*10/60)/10):0;let ps=actors.filter(x=>x.kind==="PICKER"),bu=Math.round(100*ps.filter(x=>x.state!=="IDLE @ PICKERS ZONE").length/Math.max(1,ps.length));document.querySelector("#pUtil").textContent=bu+"%";document.querySelector("#fUtil").textContent=bu+"%";let qs=Object.values(A).map(a=>a.q.length);document.querySelector("#qavg").textContent=(qs.reduce((a,b)=>a+b,0)/qs.length).toFixed(1);document.querySelector("#orderQ").textContent=orderQueue.length;document.querySelector("#arrived").textContent=ordersArrived;let lim=Number(horizon.value);document.querySelector("#progress").textContent=Math.min(100,Math.round(sim/lim*100))+"%";document.querySelector("#simClockMetric").textContent=time(sim);document.querySelector("#runState").textContent=completed?"SIMULATION COMPLETE":running?"RUNNING":"PAUSED";let idle=actors.filter(a=>a.state==="IDLE @ PICKERS ZONE").length;document.querySelector("#idleP").textContent=idle;document.querySelector("#pqOrders").textContent=orderQueue.length;document.querySelector("#pqIdle").textContent=idle;document.querySelector("#pqWorking").textContent=actors.length-idle;document.querySelector("#queues").innerHTML=Object.values(A).filter(a=>a.occ||a.q.length).sort((a,b)=>b.q.length-a.q.length).slice(0,8).map(a=>"<tr><td>"+a.z+"</td><td>"+a.id.slice(1)+"</td><td>"+a.q.length+"</td><td class='"+(a.q.length>2?"bad":a.q.length?"warn":"good")+"'>"+(a.q.length>2?"High":a.q.length?"Moderate":"Clear")+"</td></tr>").join("");let tr=actors.filter(a=>a.state==="Traveling").length,util=Math.round(100*tr/Math.max(1,actors.length));document.querySelector("#lanes").innerHTML=["Main East-West","Center North-South","East North-South","Pack Access","Ship Access"].map((n,i)=>{let u=Math.max(18,Math.min(96,util+i*7-10));return "<tr><td>"+n+"</td><td>"+u+"%</td><td class='"+(u>75?"bad":u>55?"warn":"good")+"'>"+(u>75?"High":u>55?"Moderate":"Clear")+"</td></tr>"}).join("")}
+function renderResourceEditor(){let b=document.querySelector("#resourceRows");b.innerHTML="";resourceConfig.forEach((r,i)=>{let tr=document.createElement("tr");tr.innerHTML=`<td><input data-i="${i}" data-f="enabled" type="checkbox" ${r.enabled?"checked":""}></td><td>${r.id}</td><td><input data-i="${i}" data-f="baseSpeed" type="number" step=".1" value="${r.baseSpeed}" style="width:65px"></td><td><input data-i="${i}" data-f="efficiency" type="number" value="${Math.round(r.efficiency*100)}" style="width:60px">%</td><td>${effectiveSpeed(r).toFixed(2)}</td><td><input data-i="${i}" data-f="basePick" type="number" value="${r.basePick}" style="width:55px"></td><td><input data-i="${i}" data-f="confirm" type="number" value="${r.confirm}" style="width:55px"></td><td><input data-i="${i}" data-f="alignBase" type="number" value="${r.alignBase}" style="width:55px"></td><td><input data-i="${i}" data-f="levelSeconds" type="number" step=".5" value="${r.levelSeconds}" style="width:55px"></td><td><input data-i="${i}" data-f="dropBase" type="number" value="${r.dropBase}" style="width:60px"></td><td><input data-i="${i}" data-f="zones" value="${r.zones.join(",")}" style="width:100px"></td>`;b.appendChild(tr)})}function readResourceEditor(){document.querySelectorAll("#resourceRows input").forEach(el=>{let r=resourceConfig[Number(el.dataset.i)],f=el.dataset.f;if(f==="enabled")r.enabled=el.checked;else if(f==="efficiency")r.efficiency=Math.max(.1,Number(el.value)/100);else if(f==="zones")r.zones=el.value.split(",").map(x=>x.trim().toUpperCase()).filter(Boolean);else r[f]=Number(el.value)})}
+function renderTrend(){
+ let poly=document.querySelector("#trend"),dots=document.querySelector("#trendDots");if(!poly||!trend.length)return;
+ let vals=trend.map(p=>p.v),rawMax=Math.max(1,...vals),ymax=Math.ceil(rawMax/25)*25;
+ let t0=trend[0].t,t1=Math.max(t0+1,trend[trend.length-1].t);
+ let pts=trend.map(p=>{let x=42+363*((p.t-t0)/(t1-t0)),y=145-120*(p.v/ymax);return x.toFixed(1)+","+y.toFixed(1)}).join(" ");
+ poly.setAttribute("points",pts);dots.innerHTML="";
+ trend.forEach((p,i)=>{if(i%Math.max(1,Math.floor(trend.length/12))===0||i===trend.length-1){let x=42+363*((p.t-t0)/(t1-t0)),y=145-120*(p.v/ymax);S("circle",{cx:x,cy:y,r:2.5,fill:"#1aa8ff"},dots)}});
+ document.querySelector("#trendMax").textContent=ymax.toFixed(0);document.querySelector("#trendMid").textContent=(ymax/2).toFixed(0);document.querySelector("#trendEnd").textContent=(t1/3600).toFixed(1)+"h";
+}
+function tick(dt){
+ if(completed)return;
+ let sc=scenario.value,m=Number(speed.value),sd=dt*m,limit=Number(horizon.value);
+ let remaining=Math.max(0,limit-sim); sd=Math.min(sd,remaining); sim+=sd;
+ // Demand release is independent from supply/scenario.\n processDemand(sd)
+ actors.forEach(a=>move(a,sd));
+ actors.filter(a=>a.state==="IDLE @ PICKERS ZONE").forEach(assign);
+ if(sim-lastTrendSample>=30){lastTrendSample=sim;let v=sim?picks/(sim/3600):0;trend.push({t:sim,v:v});if(trend.length>60)trend.shift();renderTrend()}
+ if(sim>=limit){sim=limit;running=false;completed=true;addEvent("SYS","Simulation Complete — "+horizon.options[horizon.selectedIndex].text)}
+ update()
+}
+function loop(now){if(window.PYTHON_DES_AUTHORITY)return;let dt=Math.min(.05,(now-last)/1000);last=now;if(running){let before=sim;tick(dt);if(sim<=before)stallFrames++;else stallFrames=0;if(stallFrames>120&&!completed){document.querySelector("#runState").textContent="STALLED";running=false;addEvent("SYS","Simulation watchdog detected a stalled clock")}}requestAnimationFrame(loop)}
+const EXP_DEFAULT_RUNS=[
+ {name:"Baseline · 10",demand:"Baseline Waveless",supply:"All 10 Resources"},
+ {name:"Labor -20% · 8",demand:"Baseline Waveless",supply:"8 Resources"},
+ {name:"Wave · 10",demand:"Wave 40 / 30m",supply:"All 10 Resources"}
+];
+let experimentRuns=JSON.parse(JSON.stringify(EXP_DEFAULT_RUNS)),experimentResults=[];
+function demandByName(name){return demandProfileOptions().find(x=>x[0]===name)?.[1]||demandConfig}
+function supplyCount(name){return name==="All 10 Resources"?10:name==="8 Resources"?8:name==="6 Resources"?6:resourceConfig.filter(r=>r.enabled).length}
+function resourceCapacityPerHour(n){
+ let rs=resourceConfig.slice(0,n);if(!rs.length)return 0;
+ // Approximate headless capacity from the same resource service assumptions plus a calibrated
+ // travel allowance. Detailed animated DES remains authoritative for route-level behavior.
+ let avg=rs.reduce((s,r)=>s+(r.alignBase+2*r.levelSeconds+r.basePick+r.confirm+r.dropBase)/Math.max(.05,r.efficiency),0)/rs.length;
+ let travelAllowance=145; return n*3600/(avg+travelAllowance)
+}
+function demandArrivalsFor(d,horizon,seed){
+ let hours=horizon/3600,arr=Math.max(0,Math.floor(d.initialBacklog||0));
+ if(d.mode==="wave"){
+   let every=Math.max(1,Number(d.waveEveryMin)||30)*60,first=Math.max(0,Number(d.waveDelayMin)||0)*60;
+   for(let t=first;t<horizon;t+=every)arr+=Math.max(1,Math.floor(Number(d.waveSize)||1));
+   return arr
+ }
+ let rate=Math.max(0,Number(d.ratePerHour)||0);
+ if(d.pattern!=="random")return arr+Math.floor(rate*hours);
+ // deterministic Poisson-like arrivals using local LCG/exponential interarrival
+ let state=(Math.max(1,seed)>>>0),rnd=()=>{state=(1664525*state+1013904223)>>>0;return state/4294967296};
+ if(rate<=0)return arr;let mean=3600/rate,t=0;while(t<horizon){t+=-Math.log(Math.max(.000001,rnd()))*mean;if(t<horizon)arr++}return arr
+}
+function runHeadlessScenario(row,horizon,seed){
+ let d=demandByName(row.demand),n=supplyCount(row.supply),arrived=demandArrivalsFor(d,horizon,seed);
+ let cap=resourceCapacityPerHour(n),hours=horizon/3600;
+ // Congestion penalty grows after 8 resources because aisle exclusivity limits perfect scaling.
+ let congestion=n>8?1-(n-8)*.025:1,capacity=Math.floor(cap*hours*congestion);
+ let completed=Math.min(arrived,capacity),endQueue=Math.max(0,arrived-completed);
+ let throughput=hours?completed/hours:0,util=capacity?Math.min(100,100*arrived/capacity):0;
+ let aisleWait=Math.round(Math.max(0,(n-6)*1.8)*(util/100)*60)/60;
+ return {name:row.name,demand:row.demand,resources:n,arrived,completed,throughput,endQueue,util,aisleWait}
+}
+function renderExperimentRuns(){
+ let ds=demandProfileOptions().map(x=>x[0]),ss=["All 10 Resources","8 Resources","6 Resources"];
+ expRuns.querySelector("tbody").innerHTML=experimentRuns.map((r,i)=>`<tr><td><input data-i="${i}" data-f="name" value="${r.name}" style="width:95%"></td><td><select data-i="${i}" data-f="demand">${ds.map(x=>`<option ${x===r.demand?"selected":""}>${x}</option>`).join("")}</select></td><td><select data-i="${i}" data-f="supply">${ss.map(x=>`<option ${x===r.supply?"selected":""}>${x}</option>`).join("")}</select></td><td><button data-remove="${i}">×</button></td></tr>`).join("");
+ expRuns.querySelectorAll("[data-f]").forEach(e=>e.onchange=e.oninput=()=>{experimentRuns[+e.dataset.i][e.dataset.f]=e.value});
+ expRuns.querySelectorAll("[data-remove]").forEach(e=>e.onclick=()=>{experimentRuns.splice(+e.dataset.remove,1);renderExperimentRuns()})
+}
+function renderExperimentResults(){
+ expResults.querySelector("tbody").innerHTML=experimentResults.map(r=>`<tr><td>${r.name}</td><td>${r.demand}</td><td>${r.resources}</td><td>${r.arrived}</td><td>${r.completed}</td><td>${r.throughput.toFixed(1)}</td><td>${r.endQueue}</td><td>${(r.avgCycle||0).toFixed(1)} min</td><td>${r.util.toFixed(1)}%</td><td>${r.aisleWait.toFixed(2)} min</td><td>${Math.round(r.distance||0).toLocaleString()} ft</td></tr>`).join("")
+}
+document.querySelector("#experimentBtn").onclick=()=>{renderExperimentRuns();renderExperimentResults();experimentModal.style.display="flex"};
+experimentClose.onclick=()=>experimentModal.style.display="none";
+expAddRun.onclick=()=>{experimentRuns.push({name:"New Run",demand:"Baseline Waveless",supply:"All 10 Resources"});renderExperimentRuns()};
+expClear.onclick=()=>{experimentResults=[];renderExperimentResults();expStatus.textContent="READY"};
+expRunAll.onclick=async()=>{
+ let horizonSec=Number(expHorizon.value),seed=Math.max(1,Number(expSeed.value)||42);expStatus.textContent="RUNNING EXPERIMENT…";expRunAll.disabled=true;
+ try{
+  let runs=experimentRuns.map(r=>{let d=JSON.parse(JSON.stringify(demandByName(r.demand)));let n=supplyCount(r.supply);let rs=JSON.parse(JSON.stringify(resourceConfig));rs.forEach((x,i)=>x.enabled=i<n);return {name:r.name,demand:d,resources:rs}});
+  let resp=await fetch("/api/v024/experiments",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({horizon_min:horizonSec/60,seed,zone_mix:{E:Number(document.getElementById("mixE")?.value||20),W:Number(document.getElementById("mixW")?.value||40),P:Number(document.getElementById("mixP")?.value||25),R:Number(document.getElementById("mixR")?.value||15)},runs})});
+  let data=await resp.json();if(!resp.ok)throw new Error(data.error||"Experiment failed");
+  experimentResults=data.runs.map((x,i)=>({name:x.name,demand:experimentRuns[i]?.demand||"",resources:x.resources,arrived:x.arrived,completed:x.completed,throughput:x.throughput_per_hour,endQueue:x.end_backlog,avgCycle:x.avg_cycle_min,util:x.avg_util_pct,aisleWait:x.avg_aisle_wait_min,distance:x.total_distance_ft,topAisles:x.top_aisles}));
+  renderExperimentResults();localStorage.setItem("pa2ExperimentResults",JSON.stringify({name:expName.value,horizon:horizonSec,seed,engine:data.engine,authority:data.authority,results:experimentResults}));expStatus.textContent="COMPLETE · "+experimentResults.length+" runs";
+ }catch(e){expStatus.textContent="ERROR · "+e.message}finally{expRunAll.disabled=false}
+};
+function demandProfileOptions(){let d=[["Current Demand",demandConfig],["Baseline Waveless",{...DEFAULT_DEMAND}],["Wave 40 / 30m",{...DEFAULT_DEMAND,mode:"wave",initialBacklog:0,waveSize:40,waveEveryMin:30,waveDelayMin:0}],["Peak Waveless",{...DEFAULT_DEMAND,mode:"waveless",ratePerHour:140,pattern:"fixed"}]];return d}
+function supplyProfileOptions(){let enabled=resourceConfig.filter(r=>r.enabled).length;return [["Current Supply",null],["All 10 Resources","all"],["8 Resources","8"],["6 Resources","6"],["Current Supply ("+enabled+")",null]]}
+function loadRunConfigForm(){
+ rcName.value=runConfig.name;rcHorizon.value=String(runConfig.horizon);rcSeed.value=runConfig.seed;rcSpeed.value=String(runConfig.speed);
+ rcDemand.innerHTML=demandProfileOptions().map(([n])=>`<option>${n}</option>`).join("");rcSupply.innerHTML=supplyProfileOptions().map(([n])=>`<option>${n}</option>`).join("");
+ rcDemand.value=runConfig.demandProfile;if(rcDemand.selectedIndex<0)rcDemand.selectedIndex=0;rcSupply.value=runConfig.supplyProfile;if(rcSupply.selectedIndex<0)rcSupply.selectedIndex=0;runConfigSummary()
+}
+function runConfigSummary(){let d=demandProfileOptions().find(x=>x[0]===rcDemand.value)?.[1]||demandConfig;let supply=rcSupply.value;let n=supply==="All 10 Resources"?10:supply==="8 Resources"?8:supply==="6 Resources"?6:resourceConfig.filter(r=>r.enabled).length;rcSummary.innerHTML=`<b>${rcName.value||"Unnamed Run"}</b><br>Demand: ${d.mode==="wave"?`${d.waveSize} orders / ${d.waveEveryMin} min wave`:`${d.ratePerHour} orders/hour · ${d.pattern}`}<br>Supply: ${n} picking resource bundles<br>Horizon: ${(Number(rcHorizon.value)/3600)} hr · Seed: ${rcSeed.value} · Playback: ${rcSpeed.options[rcSpeed.selectedIndex]?.text||"-"}`}
+function applySupplyProfile(name){let n=name==="All 10 Resources"?10:name==="8 Resources"?8:name==="6 Resources"?6:null;if(n!=null)resourceConfig.forEach((r,i)=>r.enabled=i<n)}
+function applyRunConfiguration(){
+ let d=demandProfileOptions().find(x=>x[0]===rcDemand.value)?.[1];if(d)demandConfig=JSON.parse(JSON.stringify(d));
+ applySupplyProfile(rcSupply.value);
+ runConfig={name:rcName.value.trim()||"Unnamed Run",demandProfile:rcDemand.value,supplyProfile:rcSupply.value,horizon:Number(rcHorizon.value),seed:Math.max(1,Math.floor(Number(rcSeed.value)||42)),speed:Number(rcSpeed.value)};
+ localStorage.setItem("pa2RunConfig",JSON.stringify(runConfig));localStorage.setItem("pa2DemandConfig",JSON.stringify(demandConfig));localStorage.setItem("pa2ResourceConfig",JSON.stringify(resourceConfig));
+ horizon.value=String(runConfig.horizon);speed.value=String(runConfig.speed);runConfigModal.style.display="none";reset();addEvent("RUN","Configured "+runConfig.name+" · seed "+runConfig.seed)
+}
+document.querySelector("#runConfigBtn").onclick=()=>{loadRunConfigForm();runConfigModal.style.display="flex"};runConfigClose.onclick=()=>runConfigModal.style.display="none";
+[rcName,rcHorizon,rcDemand,rcSupply,rcSeed,rcSpeed].forEach(x=>{x.oninput=runConfigSummary;x.onchange=runConfigSummary});
+rcApply.onclick=applyRunConfiguration;
+rcSave.onclick=()=>{let item={name:rcName.value.trim()||"Unnamed Run",demandProfile:rcDemand.value,supplyProfile:rcSupply.value,horizon:Number(rcHorizon.value),seed:Number(rcSeed.value)||42,speed:Number(rcSpeed.value)};savedRuns=savedRuns.filter(x=>x.name!==item.name);savedRuns.push(item);localStorage.setItem("pa2RunProfiles",JSON.stringify(savedRuns));runConfig=item;localStorage.setItem("pa2RunConfig",JSON.stringify(runConfig));runConfigSummary();addEvent("RUN","Saved profile "+item.name)};
+rcDelete.onclick=()=>{let n=rcName.value.trim();savedRuns=savedRuns.filter(x=>x.name!==n);localStorage.setItem("pa2RunProfiles",JSON.stringify(savedRuns));addEvent("RUN","Deleted saved profile "+n)};
+function demandModeUI(){let wave=demandMode.value==="wave";document.querySelectorAll(".waveField").forEach(x=>x.style.display=wave?"block":"none");document.querySelectorAll(".wavelessField").forEach(x=>x.style.display=wave?"none":"block");demandSummary.textContent=wave?`${Math.max(1,Number(demandWaveSize.value)||1)} orders every ${Math.max(1,Number(demandWaveEvery.value)||1)} sim min · first after ${Math.max(0,Number(demandWaveDelay.value)||0)} min`:`${Math.max(0,Number(demandRate.value)||0)} orders/sim hour · ${demandPattern.value==="random"?"randomized":"fixed"} arrivals`}
+function loadDemandForm(){demandMode.value=demandConfig.mode;demandInitial.value=demandConfig.initialBacklog;demandRate.value=demandConfig.ratePerHour;demandPattern.value=demandConfig.pattern;demandWaveSize.value=demandConfig.waveSize;demandWaveEvery.value=demandConfig.waveEveryMin;demandWaveDelay.value=demandConfig.waveDelayMin;demandModeUI()}
+document.querySelector("#demandBtn").onclick=()=>{loadDemandForm();demandModal.style.display="flex"};demandClose.onclick=()=>demandModal.style.display="none";demandMode.onchange=demandModeUI;[demandInitial,demandRate,demandPattern,demandWaveSize,demandWaveEvery,demandWaveDelay].forEach(x=>x.oninput=demandModeUI);demandDefaults.onclick=()=>{demandConfig={...DEFAULT_DEMAND};loadDemandForm()};demandApply.onclick=()=>{demandConfig={mode:demandMode.value==="wave"?"wave":"waveless",initialBacklog:Math.max(0,Math.floor(Number(demandInitial.value)||0)),ratePerHour:Math.max(0,Number(demandRate.value)||0),pattern:demandPattern.value==="random"?"random":"fixed",waveSize:Math.max(1,Math.floor(Number(demandWaveSize.value)||1)),waveEveryMin:Math.max(1,Number(demandWaveEvery.value)||1),waveDelayMin:Math.max(0,Number(demandWaveDelay.value)||0)};localStorage.setItem("pa2DemandConfig",JSON.stringify(demandConfig));demandModal.style.display="none";reset();addEvent("DEMAND","Applied "+(demandConfig.mode==="wave"?"Wave":"Waveless")+" demand profile")};
+document.querySelector("#resourcesBtn").onclick=()=>{renderResourceEditor();document.querySelector("#resourceModal").style.display="flex"};document.querySelector("#resourceClose").onclick=()=>document.querySelector("#resourceModal").style.display="none";document.querySelector("#resourceDefaults").onclick=()=>{resourceConfig=JSON.parse(JSON.stringify(DEFAULT_RESOURCES));renderResourceEditor()};document.querySelector("#resourceApply").onclick=()=>{readResourceEditor();localStorage.setItem("pa2ResourceConfig",JSON.stringify(resourceConfig));document.querySelector("#resourceModal").style.display="none";reset();addEvent("SYS","Resource configuration applied")};
+run.onclick=()=>{if(completed){addEvent("SYS","Shift complete — Reset to start another run");return}running=true;addEvent("SYS","Run")};pause.onclick=()=>running=false;step.onclick=()=>tick(.5);document.getElementById('reset').onclick=reset;scenario.onchange=reset;horizon.onchange=()=>{runConfig.horizon=Number(horizon.value);localStorage.setItem("pa2RunConfig",JSON.stringify(runConfig));reset()};reset();requestAnimationFrame(loop);
+</script><script>
+(function(){
+window.PYTHON_DES_AUTHORITY=true;
+const POS={PICKERS:[875,205],PACK:[900,475],W074505:[470,245],W071205:[470,355],W060508:[535,245],W061808:[535,355],E031204:[190,260]}, NS='http://www.w3.org/2000/svg';
+let P={events:[],resources:[],summary:null,t:0,play:false,last:0,actors:{},taskCatalog:[],manualTasks:[]}; const AG=document.querySelector('#actors'),RG=document.querySelector('#routes');
+function pt(x){return POS[x]||POS.PACK} function fmt(m){let s=Math.floor(Math.max(0,m)*60);return [Math.floor(s/3600),Math.floor(s%3600/60),s%60].map(x=>String(x).padStart(2,'0')).join(':')}
+function cfg(){let d=demandConfig||DEFAULT_DEMAND,rs=resourceConfig.filter(x=>x.enabled).map(x=>({id:x.id,equipment_id:'FL'+x.id.slice(1),enabled:true,efficiency:x.efficiency,baseSpeed:x.baseSpeed,basePick:x.basePick,confirm:x.confirm,alignBase:x.alignBase,levelSeconds:x.levelSeconds,dropBase:x.dropBase}));return {horizon_min:Math.min(120,Number(horizon.value)/60),initial_backlog:d.initialBacklog,rate_per_hour:d.ratePerHour,demand_mode:d.mode,demand_pattern:d.pattern||'fixed',wave_size:d.waveSize,wave_every_min:d.waveEveryMin,wave_delay_min:d.waveDelayMin,resources:rs,seed:runConfig.seed||42,zone_mix:{E:Number(document.getElementById('mixE')?.value||20),W:Number(document.getElementById('mixW')?.value||40),P:Number(document.getElementById('mixP')?.value||25),R:Number(document.getElementById('mixR')?.value||15)},manual_tasks:P.manualTasks}}
+function actor(r){let g=document.createElementNS(NS,'g'),c=document.createElementNS(NS,'circle'),t=document.createElementNS(NS,'text');g.setAttribute('class','resourceActor');c.setAttribute('r','10');t.textContent=r.id.replace('P0','P');g.append(c,t);AG.append(g);P.actors[r.id]=g;return g} function mv(id,p){(P.actors[id]||actor({id})).setAttribute('transform',`translate(${p[0]},${p[1]})`)}
+async function load(keepTime=false){let oldT=P.t,wasPlaying=P.play;P.play=false;P.last=0;runState.textContent='PREPARING RUN';let r=await fetch('/api/v023/run',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(cfg())}),d=await r.json();P.events=d.events;P.resources=d.resources;P.summary=d.summary;P.taskCatalog=d.task_catalog||[];P.t=keepTime?Math.min(oldT,d.summary?.simulation_end_min||oldT):0;AG.innerHTML='';RG.innerHTML='';P.actors={};d.resources.forEach(x=>{actor(x);mv(x.id,POS.PICKERS)});render();P.play=keepTime&&wasPlaying;runState.textContent=P.play?'RUNNING':'READY'}
+function last(id,t){let z=null;for(const e of P.events){if(e.time_min>t)break;if(e.resource_id===id)z=e}return z} function tend(id,i){for(let j=i+1;j<P.events.length;j++)if(P.events[j].resource_id===id&&P.events[j].event_type==='TRAVEL_END')return P.events[j]}
+function pathPoint(path,q){
+ if(!path||!path.length)return POS.PICKERS;if(path.length===1)return path[0];
+ let lens=[],total=0;for(let i=0;i<path.length-1;i++){let d=Math.hypot(path[i+1][0]-path[i][0],path[i+1][1]-path[i][1]);lens.push(d);total+=d}
+ let target=Math.max(0,Math.min(1,q))*total,acc=0;for(let i=0;i<lens.length;i++){if(target<=acc+lens[i]||i===lens.length-1){let f=lens[i]?((target-acc)/lens[i]):1;return [path[i][0]+(path[i+1][0]-path[i][0])*f,path[i][1]+(path[i+1][1]-path[i][1])*f]}acc+=lens[i]}
+ return path[path.length-1]
+}
+function renderActors(){RG.innerHTML='';P.resources.forEach(r=>{let cur=POS.PICKERS,active=null;for(let i=0;i<P.events.length;i++){let e=P.events[i];if(e.time_min>P.t)break;if(e.resource_id!==r.id)continue;
+ if(e.event_type==='TRAVEL_START'){let en=tend(r.id,i),path=e.details?.route;if(path&&path.length){if(en&&P.t<en.time_min){let q=Math.max(0,Math.min(1,(P.t-e.time_min)/(en.time_min-e.time_min)));cur=pathPoint(path,q);active=path;break}else cur=path[path.length-1]}}
+ else if(e.event_type==='RESOURCE_IDLE'&&e.location==='PICKERS')cur=POS.PICKERS;
+ else if(['DROP_START','DROP_COMPLETE','TASK_COMPLETE'].includes(e.event_type))cur=POS.PACK;
+ }
+ mv(r.id,cur);if(active){let pl=document.createElementNS(NS,'polyline');pl.setAttribute('class','route');pl.setAttribute('points',active.map(p=>p.join(',')).join(' '));RG.appendChild(pl)}})}
+function taskStateAt(t){let released=new Map(),assigned=new Set();for(const e of P.events){if(e.time_min>t)break;if(e.event_type==='TASK_RELEASED')released.set(e.task_id,e);if(e.event_type==='TASK_ASSIGNED')assigned.add(e.task_id)}return [...released.values()].filter(e=>!assigned.has(e.task_id))}
+function aisleStateAt(t){let inside={},waiting={};for(const e of P.events){if(e.time_min>t)break;let a=e.location;if(e.event_type==='AISLE_REQUEST'){(waiting[a]??=[]).push({resource:e.resource_id,task:e.task_id})}else if(e.event_type==='AISLE_ENTER'){let q=waiting[a]||[];waiting[a]=q.filter(x=>x.task!==e.task_id);inside[a]={resource:e.resource_id,task:e.task_id}}else if(e.event_type==='AISLE_EXIT'){delete inside[a]}}return {inside,waiting}}
+function render(){renderActors();elapsed.textContent=fmt(P.t);clock.textContent=fmt(600+P.t);simClockMetric.textContent=fmt(P.t);let es=P.events.filter(e=>e.time_min<=P.t),rel=es.filter(e=>e.event_type==='TASK_RELEASED').length,ass=es.filter(e=>e.event_type==='TASK_ASSIGNED').length,done=es.filter(e=>e.event_type==='TASK_COMPLETE').length,qTasks=taskStateAt(P.t),q=qTasks.length,dd=es.filter(e=>e.event_type==='TRAVEL_END').reduce((sum,e)=>sum+(e.details?.distance_ft||0),0),cy=es.filter(e=>e.event_type==='TASK_COMPLETE').map(e=>e.details?.cycle_min||0),wa=es.filter(e=>e.event_type==='AISLE_ENTER').map(e=>e.details?.wait_min||0);arrived.textContent=rel;orders.textContent=picks.textContent=done;orderQ.textContent=pqOrders.textContent=q;pUtil.textContent=P.t?'—':'0%';fUtil.textContent=P.t?'—':'0%';pph.textContent=P.t?(done/P.t*60).toFixed(1):0;dist.textContent=done?(dd/done).toFixed(0):0;cycle.textContent=cy.length?(cy.reduce((a,b)=>a+b,0)/cy.length).toFixed(2):0;qavg.textContent=wa.length?(wa.reduce((a,b)=>a+b,0)/wa.length).toFixed(2):0;let st=P.resources.map(r=>last(r.id,P.t)),idle=st.filter(e=>!e||['RESOURCE_IDLE','TASK_COMPLETE'].includes(e.event_type)).length;pqIdle.textContent=idle;pqWorking.textContent=P.resources.length-idle;idleP.textContent=idle;progress.textContent=((P.summary?Math.min(100,P.t/P.summary.simulation_end_min*100):0).toFixed(0))+'%';events.innerHTML=es.slice(-70).reverse().map(e=>`<tr><td>${e.time_min.toFixed(2)}</td><td>${e.resource_id||e.task_id||'SYS'}</td><td>${e.event_type}</td></tr>`).join('');let tb=document.querySelector('#taskMonitor tbody');tb.innerHTML=P.resources.map(r=>{let e=last(r.id,P.t);return `<tr><td>${r.id}+${r.equipment_id}</td><td>${e?.event_type||'IDLE'}</td><td>${e?.task_id||'—'}</td></tr>`}).join('');let cat=new Map(P.taskCatalog.map(x=>[x.task_id,x]));taskQueueRows.innerHTML=qTasks.length?qTasks.slice(0,30).map(e=>{let c=cat.get(e.task_id)||{};return `<tr><td>${e.task_id}</td><td>${c.location||e.location||'—'}</td><td>${Math.max(0,P.t-e.time_min).toFixed(1)}m</td></tr>`}).join(''):`<tr><td colspan="3" class="muted">No waiting tasks</td></tr>`;let aq=aisleStateAt(P.t),keys=[...new Set([...Object.keys(aq.inside),...Object.keys(aq.waiting)])].sort();queues.innerHTML=keys.length?keys.map(a=>`<tr><td>${a}</td><td>${aq.inside[a]?.resource||'—'}</td><td>${(aq.waiting[a]||[]).map(x=>x.resource).join(', ')||'—'}</td></tr>`).join(''):`<tr><td colspan="3" class="muted">No aisle contention</td></tr>`}
+function frame(ts){if(!P.last)P.last=ts;if(P.play){P.t+=(ts-P.last)/1000/60*(Number(speed.value)||1);let end=P.summary?.simulation_end_min||0;if(P.t>=end){P.t=end;P.play=false;runState.textContent='COMPLETE'}render()}P.last=ts;requestAnimationFrame(frame)}
+async function hardReset(){
+ P.play=false;P.t=0;P.last=0;P.manualTasks=[];P.events=[];P.resources=[];P.summary=null;P.taskCatalog=[];P.actors={};
+ AG.innerHTML='';RG.innerHTML='';manualStatus.textContent='';
+ // Clear legacy replay state too. Configuration remains untouched.
+ running=false;completed=false;sim=0;orders=0;picks=0;travel=0;ordersArrived=0;orderQueue=[];trend=[];lastTrendSample=-30;
+ Object.values(A).forEach(a=>{a.occ=null;a.q=[];a.connOcc=null;a.connQ=[];if(a.connectorEl)a.connectorEl.setAttribute('class','connector')});
+ let tp=document.querySelector('#trend');if(tp)tp.setAttribute('points','');let td=document.querySelector('#trendDots');if(td)td.innerHTML='';
+ runState.textContent='RESETTING';
+ await load(false);
+ P.t=0;P.play=false;P.last=0;render();runState.textContent='READY · RESET @ 00:00:00';
+}
+scenario.onchange=hardReset;horizon.onchange=async()=>{runConfig.horizon=Number(horizon.value);localStorage.setItem('pa2RunConfig',JSON.stringify(runConfig));await hardReset()};
+run.onclick=async()=>{if(!P.events.length||P.t>=(P.summary?.simulation_end_min||0))await load();P.last=0;P.play=true;runState.textContent='RUNNING'};pause.onclick=()=>{P.play=false;P.last=0;runState.textContent='PAUSED'};document.getElementById('reset').onclick=hardReset;step.onclick=()=>{let e=P.events.find(e=>e.time_min>P.t+1e-8);if(e){P.t=e.time_min;render()}};
+function syncAisleBounds(){let z=manualZone.value,max={E:8,W:13,P:9,R:8}[z];manualAisle.min=z==='E'?0:1;manualAisle.max=max;if(Number(manualAisle.value)>max||Number(manualAisle.value)<Number(manualAisle.min))manualAisle.value=z==='E'?3:Math.min(7,max)}
+manualZone.onchange=syncAisleBounds;syncAisleBounds();manualInject.onclick=async()=>{let z=manualZone.value,a=Number(manualAisle.value),c=Number(manualColumn.value),l=Number(manualLevel.value),n=Math.max(1,Math.min(50,Number(manualQty.value)||1)),max={E:8,W:13,P:9,R:8}[z],min=z==='E'?0:1;if(a<min||a>max){manualStatus.textContent=`Invalid ${z} aisle. Use ${min}-${max}.`;return}P.manualTasks.push({zone:z,aisle:a,column:c,level:l,quantity:n,release_time:P.t});manualStatus.textContent=`Injected ${n} task(s) to ${z}${String(a).padStart(2,'0')} column ${c}, level ${l} at sim ${fmt(P.t)}.`;await load(true)};
+[['demandApply',()=>{}],['resourceApply',()=>{}],['rcApply',()=>{}]].forEach(([id])=>{let b=document.getElementById(id);if(b){let old=b.onclick;b.onclick=async e=>{if(old)old.call(b,e);await hardReset()}}});load();requestAnimationFrame(frame)
+})();
+</script>
+<script src="/app-nav.js"></script></body></html>

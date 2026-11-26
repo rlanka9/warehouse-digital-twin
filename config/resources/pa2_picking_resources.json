@@ -1,0 +1,196 @@
+{
+  "resource_type": "PICKER_FORKLIFT_BUNDLE",
+  "efficiency_scope": "ALL_ACTIVITIES",
+  "resources": [
+    {
+      "id": "P01 + FL01",
+      "picker": "P01",
+      "forklift": "FL01",
+      "enabled": true,
+      "base_speed_ft_sec": 3.7,
+      "efficiency_factor": 0.82,
+      "base_pick_seconds": 12,
+      "confirmation_seconds": 4,
+      "zones": [
+        "E",
+        "W",
+        "P",
+        "R"
+      ],
+      "forklift_alignment_base_seconds": 4,
+      "forklift_height_seconds_per_level": 2.5,
+      "pack_drop_seconds": 18
+    },
+    {
+      "id": "P02 + FL02",
+      "picker": "P02",
+      "forklift": "FL02",
+      "enabled": true,
+      "base_speed_ft_sec": 3.85,
+      "efficiency_factor": 0.845,
+      "base_pick_seconds": 12,
+      "confirmation_seconds": 4,
+      "zones": [
+        "E",
+        "W",
+        "P",
+        "R"
+      ],
+      "forklift_alignment_base_seconds": 4,
+      "forklift_height_seconds_per_level": 2.5,
+      "pack_drop_seconds": 18
+    },
+    {
+      "id": "P03 + FL03",
+      "picker": "P03",
+      "forklift": "FL03",
+      "enabled": true,
+      "base_speed_ft_sec": 4.0,
+      "efficiency_factor": 0.87,
+      "base_pick_seconds": 12,
+      "confirmation_seconds": 4,
+      "zones": [
+        "E",
+        "W",
+        "P",
+        "R"
+      ],
+      "forklift_alignment_base_seconds": 4,
+      "forklift_height_seconds_per_level": 2.5,
+      "pack_drop_seconds": 18
+    },
+    {
+      "id": "P04 + FL04",
+      "picker": "P04",
+      "forklift": "FL04",
+      "enabled": true,
+      "base_speed_ft_sec": 4.15,
+      "efficiency_factor": 0.895,
+      "base_pick_seconds": 12,
+      "confirmation_seconds": 4,
+      "zones": [
+        "E",
+        "W",
+        "P",
+        "R"
+      ],
+      "forklift_alignment_base_seconds": 4,
+      "forklift_height_seconds_per_level": 2.5,
+      "pack_drop_seconds": 18
+    },
+    {
+      "id": "P05 + FL05",
+      "picker": "P05",
+      "forklift": "FL05",
+      "enabled": true,
+      "base_speed_ft_sec": 4.3,
+      "efficiency_factor": 0.92,
+      "base_pick_seconds": 12,
+      "confirmation_seconds": 4,
+      "zones": [
+        "E",
+        "W",
+        "P",
+        "R"
+      ],
+      "forklift_alignment_base_seconds": 4,
+      "forklift_height_seconds_per_level": 2.5,
+      "pack_drop_seconds": 18
+    },
+    {
+      "id": "P06 + FL06",
+      "picker": "P06",
+      "forklift": "FL06",
+      "enabled": true,
+      "base_speed_ft_sec": 3.7,
+      "efficiency_factor": 0.945,
+      "base_pick_seconds": 12,
+      "confirmation_seconds": 4,
+      "zones": [
+        "E",
+        "W",
+        "P",
+        "R"
+      ],
+      "forklift_alignment_base_seconds": 4,
+      "forklift_height_seconds_per_level": 2.5,
+      "pack_drop_seconds": 18
+    },
+    {
+      "id": "P07 + FL07",
+      "picker": "P07",
+      "forklift": "FL07",
+      "enabled": true,
+      "base_speed_ft_sec": 3.85,
+      "efficiency_factor": 0.82,
+      "base_pick_seconds": 12,
+      "confirmation_seconds": 4,
+      "zones": [
+        "E",
+        "W",
+        "P",
+        "R"
+      ],
+      "forklift_alignment_base_seconds": 4,
+      "forklift_height_seconds_per_level": 2.5,
+      "pack_drop_seconds": 18
+    },
+    {
+      "id": "P08 + FL08",
+      "picker": "P08",
+      "forklift": "FL08",
+      "enabled": true,
+      "base_speed_ft_sec": 4.0,
+      "efficiency_factor": 0.845,
+      "base_pick_seconds": 12,
+      "confirmation_seconds": 4,
+      "zones": [
+        "E",
+        "W",
+        "P",
+        "R"
+      ],
+      "forklift_alignment_base_seconds": 4,
+      "forklift_height_seconds_per_level": 2.5,
+      "pack_drop_seconds": 18
+    },
+    {
+      "id": "P09 + FL09",
+      "picker": "P09",
+      "forklift": "FL09",
+      "enabled": true,
+      "base_speed_ft_sec": 4.15,
+      "efficiency_factor": 0.87,
+      "base_pick_seconds": 12,
+      "confirmation_seconds": 4,
+      "zones": [
+        "E",
+        "W",
+        "P",
+        "R"
+      ],
+      "forklift_alignment_base_seconds": 4,
+      "forklift_height_seconds_per_level": 2.5,
+      "pack_drop_seconds": 18
+    },
+    {
+      "id": "P10 + FL10",
+      "picker": "P10",
+      "forklift": "FL10",
+      "enabled": true,
+      "base_speed_ft_sec": 4.3,
+      "efficiency_factor": 0.895,
+      "base_pick_seconds": 12,
+      "confirmation_seconds": 4,
+      "zones": [
+        "E",
+        "W",
+        "P",
+        "R"
+      ],
+      "forklift_alignment_base_seconds": 4,
+      "forklift_height_seconds_per_level": 2.5,
+      "pack_drop_seconds": 18
+    }
+  ]
+}

@@ -1,0 +1,69 @@
+{
+  "version": "1.0",
+  "processSpine": [
+    "OutboundOrder",
+    "WarehouseOrder",
+    "WarehouseTask",
+    "Movement",
+    "InventoryEvent",
+    "OperationalEvent"
+  ],
+  "structuralObjects": [
+    "Warehouse",
+    "Zone",
+    "Location",
+    "Material",
+    "InventoryPosition",
+    "HandlingUnit",
+    "Resource",
+    "Workstation",
+    "StorageType",
+    "StorageStructure",
+    "SpatialMapping"
+  ],
+  "principles": [
+    "WMS-agnostic core objects",
+    "source-system references preserved",
+    "vendor-specific attributes isolated under extensions",
+    "operational events separated from current state",
+    "simulation state isolated from production twin state",
+    "WMS physical X/Y coordinates are optional",
+    "logical location identity is separated from physical geometry and operational access",
+    "spatial inferences require validation before publish"
+  ],
+  "spatialMaster": {
+    "schema": "warehouse-spatial-master-v1",
+    "statuses": [
+      "UNMAPPED",
+      "STRUCTURE_INFERRED",
+      "GEOMETRY_INFERRED",
+      "USER_CONFIRMED"
+    ],
+    "mappingMethods": [
+      "WMS_INFERRED",
+      "LAYOUT_INFERRED",
+      "PATTERN_MATCHED",
+      "USER_CONFIRMED",
+      "MANUAL"
+    ],
+    "locationSemantics": [
+      "warehouse_number",
+      "storage_type",
+      "storage_section",
+      "bin_name",
+      "aisle",
+      "bay",
+      "level",
+      "side"
+    ],
+    "geometrySemantics": [
+      "x",
+      "y",
+      "z"
+    ],
+    "operationalAccess": [
+      "access_node_id",
+      "travel_edge_id"
+    ]
+  }
+}

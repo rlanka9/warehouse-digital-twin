@@ -1,0 +1,17 @@
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.studio_state/
+.studio_test_state/
+WarehouseDigitalTwinData/
+fixtures/private/*
+!fixtures/private/README.md
+*.warehouse.json
+.env*
+*.log
+*.zip
+dist/
+results/
+node_modules/

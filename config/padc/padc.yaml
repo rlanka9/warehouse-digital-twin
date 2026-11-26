@@ -1,0 +1,110 @@
+warehouse_number: PA2
+units: feet
+
+# Only confirmed outbound pick source storage types are included.
+pick_source_types:
+  - "200"
+  - "210"
+  - "400"
+  - "410"
+  - "500"
+  - "510"
+  - "520"
+
+# Storage type 915 is not used as an active pick source at PADC.
+forward_pick_types: []
+
+reserve_types:
+  - "200"
+  - "210"
+  - "400"
+  - "410"
+  - "500"
+  - "510"
+  - "520"
+
+# Use these rules when filtering LTAP_ENRICHED.csv.
+event_filter:
+  movement_types:
+    - "601"
+  destination_types:
+    - "916"
+  source_types:
+    - "200"
+    - "210"
+    - "400"
+    - "410"
+    - "500"
+    - "510"
+    - "520"
+
+travel_model:
+  mode: discrete_order_picking
+  walking_speed_ft_per_sec: 4.0
+  pick_handling_seconds: 12
+  confirmation_seconds: 4
+  aisle_spacing_ft: 12
+  bay_spacing_ft: 4
+  level_penalty_ft: 2
+  unknown_bin_distance_ft: 200
+
+  zone_distance_ft:
+    discrete_order_picking:
+      E: 300
+      P: 300
+      W: 160
+      R: 160
+      C: 220
+      default: 200
+
+    zone_picking:
+      E: 80
+      W: 80
+      P: 220
+      R: 220
+      C: 160
+      default: 180
+
+slotting:
+  # Candidate locations are restricted to operational PADC storage types.
+  eligible_target_types:
+    - "200"
+    - "210"
+    - "400"
+    - "410"
+    - "500"
+    - "510"
+    - "520"
+
+  allowed_source_types:
+    - "200"
+    - "210"
+    - "400"
+    - "410"
+    - "500"
+    - "510"
+    - "520"
+
+  replenishment_penalty_ft_per_pick: 8
+  minimum_picks: 2
+  max_materials_per_bin: 1
+
+  # Intended compatibility rules for slotting.py.
+  # The current optimizer must read this section to enforce these restrictions.
+  storage_type_compatibility:
+    "200":
+      - "200"
+      - "210"
+    "210":
+      - "200"
+      - "210"
+    "400":
+      - "400"
+    "410":
+      - "410"
+    "500":
+      - "500"
+    "510":
+      - "510"
+    "520":
+      - "520"

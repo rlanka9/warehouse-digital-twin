@@ -1,0 +1,1 @@
+v0.17.5 is rebuilt directly from v0.16.2. The working Run/RAF/state-machine is retained. Resource bundles remain PICKER actors internally, but render as P1/P2/... and use individual speed/efficiency configuration.

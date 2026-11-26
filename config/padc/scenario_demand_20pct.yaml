@@ -1,0 +1,16 @@
+scenario:
+  name: "Demand +20%"
+  description: "Replay PA2 historical outbound workload at 120% of baseline demand."
+  random_seed: 42
+  physical_model_status: ASSUMED_PRE_VISIT
+  demand:
+    volume_multiplier: 1.20
+    sampling_mode: bootstrap
+  travel:
+    walking_speed_ft_per_sec: 4.0
+    pick_handling_seconds: 12
+    confirmation_seconds: 4
+  labor:
+    picker_count:
+  pack:
+    stations: 5

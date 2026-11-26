@@ -1,0 +1,83 @@
+#usda 1.0
+(
+    defaultPrim = "Warehouse"
+    metersPerUnit = 0.3048
+    upAxis = "Z"
+)
+
+def Xform "Warehouse" {
+    custom string wh:id = "PA2"
+    custom string wh:fidelity = "CALIBRATED_SCHEMATIC"
+    def Cube "Floor" {
+        double size = 1
+        double3 xformOp:scale = (920, 690, 1)
+        double3 xformOp:translate = (460.0, 345.0, -0.5)
+        uniform token[] xformOpOrder = ["xformOp:scale", "xformOp:translate"]
+        custom string wh:kind = "floor"
+        custom string wh:label = "PA2 Floor"
+    }
+    def Cube "Zone_E" {
+        double size = 1
+        double3 xformOp:scale = (230, 220, 0.2)
+        double3 xformOp:translate = (153.0, 145.0, 0.1)
+        uniform token[] xformOpOrder = ["xformOp:scale", "xformOp:translate"]
+        custom string wh:kind = "zone"
+        custom string wh:label = "E"
+    }
+    def Cube "Zone_W" {
+        double size = 1
+        double3 xformOp:scale = (230, 225, 0.2)
+        double3 xformOp:translate = (407.0, 144.5, 0.1)
+        uniform token[] xformOpOrder = ["xformOp:scale", "xformOp:translate"]
+        custom string wh:kind = "zone"
+        custom string wh:label = "W"
+    }
+    def Cube "Zone_P" {
+        double size = 1
+        double3 xformOp:scale = (230, 275, 0.2)
+        double3 xformOp:translate = (157.0, 427.5, 0.1)
+        uniform token[] xformOpOrder = ["xformOp:scale", "xformOp:translate"]
+        custom string wh:kind = "zone"
+        custom string wh:label = "P"
+    }
+    def Cube "Zone_R" {
+        double size = 1
+        double3 xformOp:scale = (200, 270, 0.2)
+        double3 xformOp:translate = (430.0, 430.0, 0.1)
+        uniform token[] xformOpOrder = ["xformOp:scale", "xformOp:translate"]
+        custom string wh:kind = "zone"
+        custom string wh:label = "R"
+    }
+    def Cube "PACK" {
+        double size = 1
+        double3 xformOp:scale = (135, 95, 1)
+        double3 xformOp:translate = (622.5, 432.5, 0.5)
+        uniform token[] xformOpOrder = ["xformOp:scale", "xformOp:translate"]
+        custom string wh:kind = "pack"
+        custom string wh:label = "PACK / STAGE"
+    }
+    def Cube "SHIPPING" {
+        double size = 1
+        double3 xformOp:scale = (135, 60, 1)
+        double3 xformOp:translate = (622.5, 530.0, 0.5)
+        uniform token[] xformOpOrder = ["xformOp:scale", "xformOp:translate"]
+        custom string wh:kind = "shipping"
+        custom string wh:label = "SHIPPING"
+    }
+    def Cube "RECEIVING" {
+        double size = 1
+        double3 xformOp:scale = (150, 165, 1)
+        double3 xformOp:translate = (775.0, 397.5, 0.5)
+        uniform token[] xformOpOrder = ["xformOp:scale", "xformOp:translate"]
+        custom string wh:kind = "receiving"
+        custom string wh:label = "RECEIVING / GR"
+    }
+    def Cube "SUPPORT" {
+        double size = 1
+        double3 xformOp:scale = (295, 300, 1)
+        double3 xformOp:translate = (702.5, 195.0, 0.5)
+        uniform token[] xformOpOrder = ["xformOp:scale", "xformOp:translate"]
+        custom string wh:kind = "support"
+        custom string wh:label = "SUPPORT / OTHER"
+    }
+}

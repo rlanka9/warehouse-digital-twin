@@ -1,0 +1,53 @@
+scenario:
+  id: PA2_VOLUME_PLUS_20
+  name: "PA2 Volume +20%"
+  warehouse: PA2
+  description: "Stress test at 120% of historical outbound demand."
+  tags: [baseline, sap-wm, historical]
+
+demand:
+  source: historical
+  multiplier: 1.20
+  date_from: "2026-01-01"
+  date_to: "2026-08-01"
+
+picking:
+  strategy: current
+  batch_size: 1
+  max_lines_per_trip: 9999
+  picker_window_minutes: 30
+
+resources:
+  pickers:
+  replenishment_operators:
+  forklifts:
+  amrs: 0
+
+travel:
+  walking_speed_ft_per_sec: 4.0
+  trip_factor: 1.0
+  congestion_enabled: false
+  congestion_penalty_pct: 0.0
+
+slotting:
+  mode: current
+  plan_path:
+  max_moves:
+
+replenishment:
+  enabled: false
+  reorder_fraction: 0.25
+  forward_days_supply: 2.0
+
+simulation:
+  random_seed: 42
+  repetitions: 1
+  strict_validation: true
+
+calibration:
+  geometry_status: INFERRED
+  aisle_dimensions_status: ASSUMED
+  travel_speed_status: ASSUMED
+  bin_parser_status: INFERRED
+  shipping_location_status: ASSUMED
+  mezzanine_status: ASSUMED

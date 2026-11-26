@@ -1,0 +1,10 @@
+name: Baseline
+seed: 42
+process: ../processes/outbound.yaml
+resources:
+  picker: {capacity: 10}
+  packer: {capacity: 5}
+  dock: {capacity: 2}
+demand:
+  entities: 300
+  release_window_minutes: 480

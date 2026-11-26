@@ -1,0 +1,22 @@
+{
+  "name": "PA2 Capacity Comparison",
+  "horizon_seconds": 28800,
+  "seed": 42,
+  "runs": [
+    {
+      "name": "Baseline \u00b7 10",
+      "demand": "Baseline Waveless",
+      "supply": "All 10 Resources"
+    },
+    {
+      "name": "Labor -20% \u00b7 8",
+      "demand": "Baseline Waveless",
+      "supply": "8 Resources"
+    },
+    {
+      "name": "Wave \u00b7 10",
+      "demand": "Wave 40 / 30m",
+      "supply": "All 10 Resources"
+    }
+  ]
+}

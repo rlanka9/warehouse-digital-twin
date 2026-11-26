@@ -1,0 +1,23 @@
+{
+  "profiles": {
+    "baseline_waveless": {
+      "mode": "waveless",
+      "initial_backlog": 8,
+      "rate_per_hour": 86,
+      "arrival_pattern": "fixed"
+    },
+    "random_waveless": {
+      "mode": "waveless",
+      "initial_backlog": 8,
+      "rate_per_hour": 86,
+      "arrival_pattern": "random"
+    },
+    "wave_30min": {
+      "mode": "wave",
+      "initial_backlog": 0,
+      "wave_size": 40,
+      "wave_every_minutes": 30,
+      "first_wave_after_minutes": 0
+    }
+  }
+}

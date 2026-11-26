@@ -1,0 +1,137 @@
+{
+  "nodes": [
+    {
+      "id": "DISPATCH"
+    },
+    {
+      "id": "I-W",
+      "kind": "intersection",
+      "capacity": 1,
+      "metadata": {
+        "crossing_seconds": 2
+      }
+    },
+    {
+      "id": "W060508",
+      "kind": "bin"
+    },
+    {
+      "id": "W073706",
+      "kind": "bin"
+    },
+    {
+      "id": "P031202",
+      "kind": "bin"
+    },
+    {
+      "id": "R021305",
+      "kind": "bin"
+    },
+    {
+      "id": "STAGE",
+      "kind": "staging"
+    },
+    {
+      "id": "W122002",
+      "kind": "bin"
+    },
+    {
+      "id": "P041305",
+      "kind": "bin"
+    },
+    {
+      "id": "E011002",
+      "kind": "bin"
+    },
+    {
+      "id": "C101005",
+      "kind": "bin"
+    }
+  ],
+  "edges": [
+    {
+      "id": "E1",
+      "a": "DISPATCH",
+      "b": "I-W",
+      "distance_ft": 100,
+      "capacity": 1
+    },
+    {
+      "id": "E2",
+      "a": "I-W",
+      "b": "W060508",
+      "distance_ft": 80,
+      "capacity": 1
+    },
+    {
+      "id": "E3",
+      "a": "W060508",
+      "b": "W073706",
+      "distance_ft": 80,
+      "capacity": 2
+    },
+    {
+      "id": "E4",
+      "a": "I-W",
+      "b": "P031202",
+      "distance_ft": 160,
+      "capacity": 2
+    },
+    {
+      "id": "E5",
+      "a": "P031202",
+      "b": "R021305",
+      "distance_ft": 80,
+      "capacity": 1
+    },
+    {
+      "id": "E6",
+      "a": "W073706",
+      "b": "STAGE",
+      "distance_ft": 220,
+      "capacity": 2
+    },
+    {
+      "id": "E7",
+      "a": "R021305",
+      "b": "STAGE",
+      "distance_ft": 140,
+      "capacity": 2
+    },
+    {
+      "id": "E8",
+      "a": "P031202",
+      "b": "STAGE",
+      "distance_ft": 160,
+      "capacity": 2
+    },
+    {
+      "id": "E9",
+      "a": "I-W",
+      "b": "W122002",
+      "distance_ft": 180,
+      "capacity": 2
+    },
+    {
+      "id": "E10",
+      "a": "I-W",
+      "b": "P041305",
+      "distance_ft": 190,
+      "capacity": 2
+    },
+    {
+      "id": "E11",
+      "a": "I-W",
+      "b": "E011002",
+      "distance_ft": 220,
+      "capacity": 2
+    },
+    {
+      "id": "E12",
+      "a": "I-W",
+      "b": "C101005",
+      "distance_ft": 150,
+      "capacity": 2
+    }
+  ]
+}

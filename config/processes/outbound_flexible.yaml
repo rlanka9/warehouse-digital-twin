@@ -1,0 +1,81 @@
+process:
+  name: outbound_flexible
+  entity_type: order
+  steps:
+    - id: seize_picker
+      type: seize
+      resource: picker
+
+    - id: next_stop
+      type: foreach
+      items: "$pick_stops"
+      item_attribute: current_pick_stop
+      body: do_pick_line
+      after: release_picker
+
+    - id: do_pick_line
+      type: subprocess
+      process: pick_line.yaml
+
+    - id: loop_to_next_stop
+      type: goto
+      target: next_stop
+
+    - id: release_picker
+      type: release
+      resource: picker
+
+    - id: exception_check
+      type: decision
+      attribute: has_exception
+      operator: "=="
+      value: true
+      if_true: exception_delay
+      if_false: seize_packer
+
+    - id: exception_delay
+      type: delay
+      duration:
+        triangular:
+          min: 2
+          mode: 5
+          max: 12
+
+    - id: after_exception
+      type: goto
+      target: seize_packer
+
+    - id: seize_packer
+      type: seize
+      resource: packer
+
+    - id: pack
+      type: delay
+      duration:
+        triangular:
+          min: 2
+          mode: 3
+          max: 5
+
+    - id: release_packer
+      type: release
+      resource: packer
+
+    - id: seize_dock
+      type: seize
+      resource: dock
+
+    - id: load
+      type: delay
+      duration:
+        triangular:
+          min: 5
+          mode: 8
+          max: 12
+
+    - id: release_dock
+      type: release
+      resource: dock
+
+    - id: complete
+      type: complete
