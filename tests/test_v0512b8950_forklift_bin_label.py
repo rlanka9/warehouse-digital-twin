@@ -38,5 +38,5 @@ def test_simulation_ui_renders_pick_bin_on_forklift_label():
     html=(Path(__file__).parents[1]/"studio"/"static"/"network_simulation.html").read_text(encoding="utf-8")
     assert "target_bin" in html
     assert "source_bin" in html
-    assert "→ BIN" in html
+    assert "mode==='Minimal'?'':destinationLabel" in html
     assert "Pick bin:" in html

@@ -22,9 +22,11 @@ def test_runtime_falls_back_to_bin_catalog_when_wms_row_metadata_missing():
     assert pick.get('source_bin')=='W011603'
 
 
-def test_canvas_label_has_dedicated_bin_line_and_scenario_fallback():
+def test_canvas_label_has_a_dedicated_operational_destination_line():
     html=(Path(__file__).parents[1]/'studio'/'static'/'network_simulation.html').read_text(encoding='utf-8')
-    assert "v.bin.textContent" in html
-    assert "fallbackBinFor(task,destination)" in html
+    assert "[v.t,v.status,v.destination,v.task]" in html
+    assert "[visual.t,visual.status,visual.destination,visual.task]" in html
+    assert "operationalDestination=e.operational_destination" in html
     assert "scenario:d.scenario||null" in html
-    assert "T-ORD" not in html or "· ${w.status}" in html
+    assert "labelStatus=w.status" in html
+    assert "fallbackBinFor" not in html

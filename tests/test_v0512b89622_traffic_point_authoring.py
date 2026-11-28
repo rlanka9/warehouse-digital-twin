@@ -15,6 +15,7 @@ let model={canvas:{width_ft:100,height_ft:100},traffic_policies:{minimum_separat
 let selected=null,subselected=null, saved, history=[], count=0;
 const fields={};const $=id=>fields[id]??=( {value:'',checked:false,innerHTML:''});
 const snapshot=()=>history.push(JSON.stringify(model));const markDirty=()=>saved=JSON.stringify(model);const invalidateNetworkCache=()=>count++;const render=()=>refreshTrafficPolicySummary();const showProps=()=>{};const setTool=()=>{};const uid=()=>String(count);const px=x=>x/2;const alert=msg=>{throw Error(msg)};
+const noteTrafficPolicyChange=()=>{};const renderTrafficDiagnostics=()=>{};
 ''' + functions + '''
 placeTrafficPoint([10,20]);assert.equal(JSON.parse(saved).traffic_policy_points.length,1);assert.equal(selected.rule_type,'stop');assert.equal(selected.stop_seconds,undefined);assert.match($('trafficPolicyStatus').innerHTML,/1 control point/);
 $('tcpX').value='30';$('tcpY').value='40';$('tcpStop').value='0';$('tcpSpeed').value='0';$('tcpPriority').value='FIFO';$('tcpType').value='yield';$('tcpEnabled').checked=false;$('pName').value='Custom';applyTrafficPoint();let cp=JSON.parse(saved).traffic_policy_points[0];assert.equal(cp.x,15);assert.equal(cp.y,20);assert.equal(cp.stop_seconds,0);assert.equal(cp.approach_speed_mph,0);assert.equal(cp.enabled,false);assert.equal(cp.rule_type,'yield');assert.match($('trafficPolicyStatus').innerHTML,/0 enabled/);
@@ -28,7 +29,8 @@ def test_traffic_point_compiler_preserves_explicit_zero_and_default():
     s=HTML.read_text()
     assert 'stop_seconds:Number(cp.stop_seconds??model.traffic_policies?.junction_stop_seconds??0)' in s
     assert 'approach_speed_mph:Number(cp.approach_speed_mph??model.traffic_policies?.approach_speed_mph??0)' in s
-    assert '(model.traffic_policy_points||[]).filter(x=>x.enabled!==false)' in s
+    assert '(model.traffic_policy_points||[]).map(compileTrafficPoint)' in s
+    assert 'enabled:cp.enabled!==false' in s
 
 
 def test_traffic_point_is_selectable_over_paths():

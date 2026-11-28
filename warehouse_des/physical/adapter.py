@@ -97,6 +97,12 @@ def adapt_graph_dict(data: dict, warehouse: str | None = None) -> dict:
         edges.append({
             "id":eid,"a":str(a),"b":str(b),"distance_ft":max(0.001,dist),
             "bidirectional":bool(d.get("bidirectional",not directed)),
+            "occupancy":dict(d.get("occupancy") or {}),
+            "width_ft": d.get("width_ft"), "aisle_approach": d.get("aisle_approach"),
+            "physical_aisle_id": d.get("physical_aisle_id"),
+            "control_group": d.get("control_group"),
+            "control_capacity": max(1, int(d.get("control_capacity") or 1)),
+            "control_clearance_s": max(0.0, _num(d, "control_clearance_s")),
             "capacity":max(1,int(d.get("capacity",2))),
             "speed_limit_ft_s": d.get("speed_limit_ft_s"),
             "allowed_modes":list(allowed)

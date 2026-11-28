@@ -38,3 +38,34 @@ def test_live_session_start_advance_step():
     assert st.status_code==200, st.text
     stop=client.post('/api/live/stop',json={"session_id":sid})
     assert stop.status_code==200
+
+
+def test_playback_buffer_does_not_authorize_unprocessed_time():
+    start = client.post("/api/live/start", json={"scenario": scenario()}).json()
+    sid, cursor = start["session_id"], start["event_cursor"]
+    try:
+        limited = client.post("/api/live/advance", json={
+            "session_id": sid, "delta_minutes": 1, "max_events": 1,
+        }).json()
+        assert limited["buffered_until_min"] < 1
+        caught_up = client.post("/api/live/advance", json={
+            "session_id": sid, "target_min": 1, "after_event_cursor": cursor, "max_events": 50000,
+        }).json()
+        assert caught_up["buffered_until_min"] == 1
+        assert len(caught_up["events"]) == caught_up["event_cursor"] - cursor
+        retry = client.post("/api/live/advance", json={
+            "session_id": sid, "target_min": 1, "after_event_cursor": cursor, "max_events": 50000,
+        }).json()
+        assert retry["events"] == caught_up["events"]
+        assert retry["buffered_until_min"] == 1
+        reference = client.post("/api/live/start", json={"scenario": scenario()}).json()
+        try:
+            single = client.post("/api/live/advance", json={
+                "session_id": reference["session_id"], "delta_minutes": 1, "max_events": 50000,
+            }).json()
+            assert single["events"] == caught_up["events"]
+            assert single["snapshot"]["orchestrator"] == caught_up["snapshot"]["orchestrator"]
+        finally:
+            client.post("/api/live/stop", json={"session_id": reference["session_id"]})
+    finally:
+        client.post("/api/live/stop", json={"session_id": sid})

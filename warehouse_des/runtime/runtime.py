@@ -1,4 +1,5 @@
 from __future__ import annotations
+from warehouse_des.physical.following import motion_progress
 import random, json
 from pathlib import Path
 from collections import defaultdict
@@ -11,6 +12,7 @@ from .release import release_time, wave_id_for
 from .congestion import SpatialCongestion
 from warehouse_des.physical import WarehouseNetwork, TrafficManager, load_network, DerivedWarehouseGeometry, CalibratedWarehouseGeometry, load_spatial_model
 from .motion import MotionProfile, edge_motion_seconds, forklift_vertical_seconds
+from .parking import ParkingManager
 
 class ConcurrentWarehouseRuntime:
     def __init__(self, cfg):
@@ -26,6 +28,7 @@ class ConcurrentWarehouseRuntime:
         self.tasks = {}
         self.workers = []
         self.transport_only_ids = set()
+        self.physical_claims = {}
         self.order_task_counts = defaultdict(int)
         self.order_done_counts = defaultdict(int)
         self.order_completed_at = {}
@@ -36,6 +39,8 @@ class ConcurrentWarehouseRuntime:
         # The DES remains event-driven; these projections let a UI animate
         # continuously between significant events.
         self.worker_status = {}
+        self.worker_destination = {}
+        self.worker_navigation_node = {}
         self.worker_task = {}
         self.active_motion = {}
         self.prepared = False
@@ -44,6 +49,8 @@ class ConcurrentWarehouseRuntime:
         self.route_geometry = None
         self.worker_tour = {}
         self.active_edge = {}
+        self.following_waits = {}
+        self.following_authority = {}
         # Physical controlled-aisle lease is held across travel + pick dwell.
         # A worker releases it only when its route actually leaves that aisle.
         self.worker_control = {}
@@ -83,6 +90,7 @@ class ConcurrentWarehouseRuntime:
             self.route_geometry = CalibratedWarehouseGeometry(self.network, load_spatial_model(spatial)) if spatial else DerivedWarehouseGeometry(self.network)
         if self.physical_mode == "strict" and not self.network:
             raise ValueError("physical_mode=strict requires a physical_network or physical_network_path")
+        self.parking = ParkingManager(self)
 
         cap = cfg.get("resources", {})
         self.equipment = {
@@ -92,6 +100,7 @@ class ConcurrentWarehouseRuntime:
         }
 
     def emit(self, event, **data):
+        self.parking.movement_event(event, data)
         # Logging levels preserve runtime state updates while allowing cheaper headless runs.
         level = self.log_level
         should_log = level not in ("off", "none")
@@ -117,6 +126,21 @@ class ConcurrentWarehouseRuntime:
 
         wid = data.get("worker_id")
         if wid:
+            if event in {"FOLLOWING_HOLD", "SEGMENT_WAIT_BEGIN", "JUNCTION_WAIT_BEGIN", "AISLE_WAIT_BEGIN"}:
+                self.following_waits[wid] = {"since_min":self.env.now, **data}
+            if event == "FOLLOWING_AUTHORITY":
+                self.following_authority[wid] = data
+            if event in {"EDGE_ENTER", "TRAVEL_END", "TASK_COMPLETE", "ORCHESTRATOR_JOB_FAILED"}:
+                self.following_waits.pop(wid, None)
+            if event in {"EDGE_EXIT", "FOLLOWING_EXIT", "ORCHESTRATOR_JOB_FAILED"}:
+                self.following_authority.pop(wid, None)
+            if event in {"TASK_COMPLETE", "ORCHESTRATOR_JOB_FAILED", "TRANSPORT_RELEASED"}:
+                self.worker_destination.pop(wid, None)
+                self.worker_navigation_node.pop(wid, None)
+            elif event in {"AISLE_WAIT_BEGIN", "SEGMENT_WAIT_BEGIN", "JUNCTION_WAIT_BEGIN", "TRAFFIC_CONTROL_STOP_BEGIN"}:
+                self.worker_navigation_node[wid] = data.get("entry_node") or data.get("wait_node") or data.get("node_id")
+            elif event in {"EDGE_ENTER", "TRAVEL_END", "AISLE_GRANTED", "SEGMENT_GRANTED", "JUNCTION_GRANTED", "TRAFFIC_CONTROL_STOP_COMPLETE"}:
+                self.worker_navigation_node.pop(wid, None)
             if event == "TASK_ASSIGNED":
                 self.worker_task[wid] = data.get("task_id")
                 self.worker_status[wid] = "ASSIGNED"
@@ -124,14 +148,17 @@ class ConcurrentWarehouseRuntime:
                 self.worker_task[wid] = data.get("task_id")
                 self.worker_status[wid] = "ASSIGNED"
             elif event == "RESOURCE_EXECUTION_STATE":
+                if wid in self.physical_claims and data.get("task_id"):
+                    self.worker_task[wid] = data["task_id"]
                 self.worker_status[wid] = str(data.get("execution_state") or self.worker_status.get(wid) or "ASSIGNED").replace("_", " ")
             elif event == "ORCHESTRATOR_JOB_FAILED":
                 self.worker_status[wid] = "JOB FAILED"
             elif event == "ORCHESTRATOR_RESOURCE_AVAILABLE":
-                if not self.worker_task.get(wid):
+                if not self.worker_task.get(wid) and self.worker_status.get(wid) != "PARKED":
                     self.worker_status[wid] = "IDLE"
             elif event == "TRAVEL_BEGIN":
                 self.worker_status[wid] = "TRAVELING"
+                self.worker_destination[wid] = data.get("operational_destination")
                 self.active_motion[wid] = {
                     "from_location": data.get("from_location"),
                     "to_location": data.get("to_location"),
@@ -146,16 +173,31 @@ class ConcurrentWarehouseRuntime:
                 fn=data.get("from_node"); tn=data.get("to_node")
                 if self.network and eid in self.network.edges and fn in self.network.nodes and tn in self.network.nodes:
                     a=self.network.nodes[fn]; b=self.network.nodes[tn]
+                    motion=data.get("motion")
                     self.active_edge[wid]={
                         "edge_id":eid,"from_node":fn,"to_node":tn,
-                        "from":{"x":float(a.x),"y":float(a.y)},
-                        "to":{"x":float(b.x),"y":float(b.y)},
+                        "from":motion["from"] if motion else {"x":float(a.x),"y":float(a.y)},
+                        "to":motion["to"] if motion else {"x":float(b.x),"y":float(b.y)},
+                        "motion": motion,
+                        **({"orientation_deg": data["orientation_deg"]} if "orientation_deg" in data else {}),
                         "start_min":float(data.get("start_min",self.env.now)),
                         "end_min":float(data.get("end_min",self.env.now)),
                     }
                 self.worker_status[wid] = "TRAVELING"
+            elif event == "FOLLOWING_HOLD":
+                self.worker_status[wid] = "WAITING FOR TRAFFIC"
+                if data.get("wait_node"):
+                    self.worker_navigation_node[wid] = data["wait_node"]
+            elif event in {"HEADWAY_CLEARANCE_BEGIN", "SEGMENT_WAIT_BEGIN", "JUNCTION_WAIT_BEGIN"}:
+                self.worker_status[wid] = "CLEARING HEADWAY" if event == "HEADWAY_CLEARANCE_BEGIN" else "WAITING FOR TRAFFIC"
+            elif event in {"HEADWAY_CLEARANCE_COMPLETE", "SEGMENT_GRANTED", "JUNCTION_GRANTED"}:
+                self.worker_status[wid] = "TRAVELING"
             elif event == "EDGE_EXIT":
                 self.active_edge.pop(wid,None)
+            elif event == "TRAFFIC_CONTROL_STOP_BEGIN":
+                self.worker_status[wid] = "STOPPED AT TRAFFIC CONTROL"
+            elif event == "TRAFFIC_CONTROL_STOP_COMPLETE":
+                self.worker_status[wid] = "TRAVELING"
             elif event == "CONTROL_AISLE_REQUEST":
                 self.worker_status[wid] = "WAITING FOR AISLE"
             elif event == "CONTROL_AISLE_ENTER":
@@ -197,6 +239,19 @@ class ConcurrentWarehouseRuntime:
             elif event == "TRAVEL_END":
                 self.active_motion.pop(wid, None)
 
+            if event in {"PARKING_INITIALIZED", "PARKING_RETURN_COMPLETE"}:
+                self.worker_status[wid] = "PARKED"
+                self.worker_destination[wid] = data["operational_destination"]
+            elif event == "PARKING_ERROR":
+                self.worker_status[wid] = "PARKING UNAVAILABLE"
+                self.worker_destination.pop(wid, None)
+            elif wid in self.parking.returning and self.worker_status.get(wid) == "TRAVELING":
+                self.worker_status[wid] = "RETURNING TO PARKING"
+
+            if should_log:
+                self.log[-1]["resource_status"] = self.worker_status.get(wid, "IDLE")
+                self.log[-1]["resource_job"] = self.worker_task.get(wid)
+
     def _distance(self, a, b):
         dm = self.cfg.get("travel", {}).get("distance_map", {})
         key = f"{a}->{b}"
@@ -207,8 +262,27 @@ class ConcurrentWarehouseRuntime:
             return float(dm[reverse])
         return float(self.cfg.get("travel", {}).get("default_leg_ft", 120))
 
-    def _travel(self, worker, to_location, actor_type="picker", loaded=False, target_bin=None, target_material=None):
+    def _destination(self, location, target_bin, destination_type):
+        position = self._node_xy(location) or {}
+        node_id = position.get("node_id")
+        catalog = self.cfg.get("operational_destinations") or {}
+        entry = catalog.get(location) or catalog.get(node_id) or {}
+        if destination_type == "PICK_BIN":
+            identifier = target_bin or location
+            label = f"BIN {identifier}" if target_bin else str(identifier)
+        else:
+            destination_type = entry.get("type") or destination_type or "OTHER"
+            identifier = entry.get("id") or location
+            label = entry.get("name") or (f"Drop-off {identifier}" if destination_type == "DROP_ZONE" else str(identifier))
+        return {"destination_type": destination_type, "destination_id": identifier,
+                "destination_label": label, "destination_node_id": node_id,
+                "destination_x": position.get("x"), "destination_y": position.get("y")}
+
+    def _travel(self, worker, to_location, actor_type="picker", loaded=False, target_bin=None, target_material=None,
+                destination_type=None, travel_purpose="JOB"):
         from_location = worker.location
+        destination = (self.parking.destination(self.parking.home(worker)) if destination_type == "PARKING"
+                       else self._destination(to_location, target_bin, destination_type))
         travel_cfg=self.cfg.get("travel", {})
         speed_key=f"{actor_type}_speed_ft_per_sec"
         speed = float(travel_cfg.get(speed_key, travel_cfg.get("picker_speed_ft_per_sec", 4.0)))
@@ -254,16 +328,19 @@ class ConcurrentWarehouseRuntime:
                     "TRAVEL_BEGIN", worker_id=worker.id, from_location=from_location,
                     to_location=to_location, path_nodes=nodes, path_points=path_points, distance_ft=distance,
                     start_min=self.env.now, estimated_end_min=self.env.now + estimated_min,
-                    physical_network=True, target_bin=target_bin, target_material=target_material
+                    physical_network=True, target_bin=target_bin, target_material=target_material,
+                    operational_destination=destination, travel_purpose=travel_purpose
                 )
                 seconds=blocked=0.0
                 lease=self.worker_control.get(worker.id)
                 active_group=lease.get("group") if lease else None
                 active_req=lease.get("req") if lease else None
                 active_clearance=lease.get("clearance",0.0) if lease else 0.0
+                aisle_admissions = self.traffic.aisle_admissions(edges, actor_type)
                 for i,eid in enumerate(edges):
                     edge_obj=self.network.edges[eid]; group=getattr(edge_obj,"control_group",None)
-                    if group != active_group:
+                    protected_exit = active_group in self.traffic.protected_aisles and group is None
+                    if group != active_group and not protected_exit:
                         # Crossing the physical aisle boundary releases the old aisle.
                         if active_group is not None:
                             yield from self.traffic.release_control(worker,active_group,active_req,active_clearance)
@@ -278,19 +355,35 @@ class ConcurrentWarehouseRuntime:
                     # a controlled aisle edge unless it currently owns that aisle.
                     if group is not None and (active_group != group or active_req is None):
                         raise RuntimeError(f"AISLE_ENTRY_WITHOUT_LOCK worker={worker.id} aisle={group} edge={eid}")
+                    admission = aisle_admissions.get(i)
+                    if admission and active_group is None:
+                        blocked += yield from self.traffic.reserve_aisle_admission(worker, admission, nodes[i])
                     planned_sec=edge_seconds[i] if edge_seconds is not None and i < len(edge_seconds) else None
-                    sec,wait = yield from self.traffic.edge(worker,eid,actor_type,speed,nodes[i],nodes[i+1],duration_sec=planned_sec)
+                    next_edge = edges[i+1] if i+1 < len(edges) else None
+                    bay = self.parking.by_edge.get(eid)
+                    if bay:
+                        self.parking.check_connector(worker, bay, nodes[i])
+                    sec,wait = yield from self.traffic.edge(worker,eid,actor_type,speed,nodes[i],nodes[i+1],
+                                                           duration_sec=planned_sec, loaded=loaded, next_eid=next_edge)
+                    if bay:
+                        self.parking.finish_connector(worker, bay, nodes[i], eid)
                     seconds+=sec; blocked+=wait
+                    if protected_exit:
+                        yield from self.traffic.release_control(worker,active_group,active_req,active_clearance)
+                        self.worker_control.pop(worker.id,None)
+                        active_group=active_req=None; active_clearance=0.0
                     if i < len(edges)-1: blocked += yield from self.traffic.node(worker,nodes[i+1],actor_type)
                 # Deliberately retain an aisle lease when the destination is inside
                 # the aisle. This keeps capacity=1 active during PICK dwell. The
                 # next travel leg releases it when the worker crosses the aisle mouth.
                 worker.location=to_location; worker.distance_ft+=distance; worker.travel_minutes+=seconds/60
+                self._record_travel_purpose(travel_purpose, distance, blocked)
                 c=self.cfg.get("cost",{})
                 rate=sum(float(c.get(k,0)) for k in ("picker_labor_per_hour","pick_cart_per_hour","travel_energy_per_hour"))
                 cost=seconds/3600*rate; self.travel_cost+=cost
                 self.emit("TRAVEL_END",worker_id=worker.id,from_location=from_location,to_location=to_location,
-                          distance_ft=distance,blocked_min=blocked,operating_cost=cost,physical_network=True)
+                          distance_ft=distance,blocked_min=blocked,operating_cost=cost,physical_network=True,
+                          travel_purpose=travel_purpose)
                 return
         distance = self._distance(from_location, to_location)
         aisle = self.congestion.enter(to_location, actor_type)
@@ -308,7 +401,7 @@ class ConcurrentWarehouseRuntime:
             from_location=from_location, to_location=to_location, path_nodes=[],
             start_min=self.env.now, estimated_end_min=self.env.now + seconds/60.0,
             distance_ft=round(distance, 3), physical_network=False,
-            target_bin=target_bin, target_material=target_material
+            target_bin=target_bin, target_material=target_material, operational_destination=destination
         )
         self.emit(
             "TRAVEL_START", worker_id=worker.id, actor_type=actor_type,
@@ -322,6 +415,7 @@ class ConcurrentWarehouseRuntime:
         worker.location = to_location
         worker.distance_ft += distance
         worker.travel_minutes += seconds / 60.0
+        self._record_travel_purpose(travel_purpose, distance, 0)
         self.emit(
             "TRAVEL_END", worker_id=worker.id, actor_type=actor_type,
             from_location=from_location, to_location=to_location,
@@ -335,6 +429,76 @@ class ConcurrentWarehouseRuntime:
         if mode in ("walk","picker","cart","manual"): return max(0.1,float((self.cfg.get("travel") or {}).get("picker_speed_ft_per_sec",4.0) or 4.0))
         return max(0.1,float((self.cfg.get("travel") or {}).get("forklift_speed_ft_per_sec",6.0) or 6.0))
 
+    def _record_travel_purpose(self, purpose, distance, blocked):
+        metrics = self.parking.metrics
+        metrics["productive_travel_distance_ft" if purpose == "JOB" else "empty_repositioning_distance_ft"] += distance
+        if purpose == "PARKING_RETURN":
+            metrics["parking_return_distance_ft"] += distance
+            metrics["parking_return_traffic_wait_minutes"] += blocked
+
+    def _no_blocking_location(self, location):
+        position = self._node_xy(location)
+        return bool(position and self.network.nodes[position["node_id"]].metadata.get("no_blocking") is True)
+
+    def _return_to_parking(self, worker):
+        parking = self.parking
+        bay = parking.home(worker)
+        if worker.current_job_id or not worker.available or not worker.transport_available:
+            return
+        required = self._no_blocking_location(worker.location)
+        if parking.report.get("positions") and self.traffic:
+            required = required or worker.id in self.worker_control or bool(self.traffic.following.tails.get(worker.id))
+        if not required and (parking.strategy != "RETURN_TO_HOME" or not bay):
+            return
+        if bay and worker.location == bay["node_id"]:
+            return
+        if not bay:
+            raise RuntimeError(f"{worker.id} has no compatible home bay and cannot remain at {worker.location}")
+        equipment = self.equipment.get(worker.worker_type)
+        if equipment is not None and (equipment.queue or equipment.users >= equipment.capacity):
+            if required:
+                raise RuntimeError(f"{worker.id} cannot remain at the no-blocking location {worker.location}")
+            return
+        try:
+            self.network.shortest_path(worker.location, bay["node_id"], worker.worker_type)
+        except (KeyError, ValueError) as exc:
+            parking.errors[worker.id] = str(exc)
+            parking.event("PARKING_ERROR", worker, bay["id"], reason=f"Unreachable home bay: {exc}")
+            if required:
+                raise
+            return
+        if not parking.reserve(worker, bay["id"]):
+            if required:
+                raise RuntimeError(parking.errors[worker.id])
+            return
+        was_available = worker.id in self.orchestrator.idle
+        self.orchestrator.idle.discard(worker.id)
+        worker.available = worker.transport_available = False
+        req = equipment.request() if equipment is not None else None
+        parking.returning.add(worker.id)
+        worker.execution_state = "RETURNING_TO_PARKING"
+        started = self.env.now
+        try:
+            if req is not None:
+                yield req
+            yield from self._travel(worker, bay["node_id"], worker.worker_type, destination_type="PARKING",
+                                    travel_purpose="PARKING_RETURN")
+            parking.metrics["returns_completed"] += 1
+            parking.metrics["parking_return_minutes"] += self.env.now-started
+            parking.arrive(worker, bay["id"], "PARKING_RETURN_COMPLETE")
+        except (KeyError, ValueError, RuntimeError) as exc:
+            parking.errors[worker.id] = str(exc)
+            parking.event("PARKING_ERROR", worker, bay["id"], reason=str(exc))
+            raise
+        finally:
+            parking.returning.discard(worker.id)
+            worker.available = worker.transport_available = True
+            if req is not None:
+                equipment.release(req)
+            if was_available:
+                self.orchestrator.idle.add(worker.id)
+                self.orchestrator.dispatch()
+
     @staticmethod
     def _transport_worker_type(mode):
         mode=str(mode or "forklift").lower()
@@ -345,7 +509,8 @@ class ConcurrentWarehouseRuntime:
 
     def _carrier_candidates(self, mode):
         worker_type=self._transport_worker_type(mode)
-        return [w for w in self.workers if w.worker_type==worker_type and w.transport_available]
+        return [w for w in self.workers if w.worker_type==worker_type and w.transport_available
+                and (w.id not in self.physical_claims or not self.physical_claims[w.id].users)]
 
     def _resource_transport(self, task, material_id, current, target, mode, stage, stage_index):
         """Move material with an explicitly seized transport resource.
@@ -366,6 +531,7 @@ class ConcurrentWarehouseRuntime:
         wait_start=self.env.now
         req=yield resource.request()
         carrier=None
+        physical_req=None
         try:
             candidates=self._carrier_candidates(mode)
             if not candidates:
@@ -374,6 +540,10 @@ class ConcurrentWarehouseRuntime:
                 raise RuntimeError(f"No free {worker_type} carrier found after resource grant")
             carrier=min(candidates, key=lambda w:(w.location != current, w.id))
             carrier.transport_available=False
+            if self.parking.home(carrier) and not carrier.current_job_id:
+                carrier.execution_state = "EXECUTING_TRANSPORT"
+            if carrier.id in self.physical_claims:
+                physical_req = yield self.physical_claims[carrier.id].request()
             self.emit("TRANSPORT_ASSIGNED", worker_id=carrier.id, actor_type=worker_type,
                       material_id=material_id, task_id=task.id, order_ids=task.order_ids,
                       mode=mode, pickup_location=current, drop_location=target,
@@ -383,7 +553,7 @@ class ConcurrentWarehouseRuntime:
             if str(carrier.location) != str(current):
                 self.emit("TRANSPORT_TO_PICKUP", worker_id=carrier.id, actor_type=worker_type,
                           material_id=material_id, task_id=task.id, to_location=current)
-                yield from self._travel(carrier, current, worker_type, loaded=False)
+                yield from self._travel(carrier, current, worker_type, loaded=False, travel_purpose="EMPTY_PICKUP")
 
             self.emit("MATERIAL_ATTACH", material_id=material_id, carrier_id=carrier.id,
                       worker_id=carrier.id, task_id=task.id, order_ids=task.order_ids,
@@ -406,9 +576,15 @@ class ConcurrentWarehouseRuntime:
         finally:
             if carrier is not None:
                 carrier.transport_available=True
+                if self.parking.home(carrier) and not carrier.current_job_id:
+                    carrier.execution_state = "IDLE"
+                if physical_req is not None:
+                    self.physical_claims[carrier.id].release(physical_req)
                 self.emit("TRANSPORT_RELEASED", worker_id=carrier.id, actor_type=worker_type,
                           material_id=material_id, task_id=task.id, location=carrier.location, mode=mode)
             resource.release(req)
+        if carrier is not None:
+            self.env.process(self._return_to_parking(carrier))
 
     def _independent_material_transport(self, task, material_id, current, target, mode, stage, stage_index):
         """Move material on a self-propelled network such as conveyor."""
@@ -582,7 +758,8 @@ class ConcurrentWarehouseRuntime:
                 )
             if validation_enabled:
                 self.emit("BIN_ROUTE_VALIDATED", **event_data)
-            yield from self._travel(worker, stop, worker.worker_type, loaded=has_load, target_bin=source_bin or None, target_material=material or None)
+            yield from self._travel(worker, stop, worker.worker_type, loaded=has_load, target_bin=source_bin or None,
+                                    target_material=material or None, destination_type="PICK_BIN")
             # Rack access is a horizontal graph node; bin level contributes handling/service time.
             levels=self.access_levels.get(str(stop),[])
             level=self.rng.choice(levels) if levels else 0
@@ -616,7 +793,7 @@ class ConcurrentWarehouseRuntime:
 
         if return_to:
             self.orchestrator.execution_state(worker, task, "TRAVELING_TO_DROP", destination=return_to)
-            yield from self._travel(worker, return_to, worker.worker_type, loaded=has_load)
+            yield from self._travel(worker, return_to, worker.worker_type, loaded=has_load, destination_type="DROP_ZONE")
             if drop_seconds > 0:
                 self.orchestrator.execution_state(worker, task, "DROPPING", destination=return_to)
                 self.emit("DROP_START", worker_id=worker.id, task_id=task.id, location=return_to, service_seconds=drop_seconds)
@@ -629,7 +806,9 @@ class ConcurrentWarehouseRuntime:
             cart.release(cart_req)
             self.emit("EQUIPMENT_RELEASED", worker_id=worker.id, task_id=task.id, equipment="pick_cart")
 
-        lease=self.worker_control.pop(worker.id,None)
+        # Parking executes the physical exit. A job that finishes inside a
+        # controlled aisle cannot release the aisle while the vehicle is there.
+        lease = None if self.parking.report.get("positions") else self.worker_control.pop(worker.id, None)
         if lease is not None:
             yield from self.traffic.release_control(worker,lease.get("group"),lease.get("req"),lease.get("clearance",0.0))
         task.completed_at = self.env.now
@@ -663,15 +842,20 @@ class ConcurrentWarehouseRuntime:
 
             vehicle_resource=self.equipment.get(worker.worker_type) if worker.worker_type in ("forklift","amr","agv") else None
             vehicle_req=None
+            physical_req=None
             try:
                 if vehicle_resource is not None:
                     vehicle_req=yield vehicle_resource.request()
+                    if worker.id in self.physical_claims:
+                        physical_req = yield self.physical_claims[worker.id].request()
                     worker.transport_available=False
                     self.emit("RESOURCE_SEIZED",worker_id=worker.id,actor_type=worker.worker_type,resource=worker.worker_type,task_id=task.id)
                 self.orchestrator.execution_state(worker, task, "EXECUTING_JOB", stop_count=len(task.stops))
                 yield from self._perform_task(worker, task)
             except Exception as exc:
                 if vehicle_req is not None:
+                    if physical_req is not None:
+                        self.physical_claims[worker.id].release(physical_req)
                     self.emit("RESOURCE_RELEASED",worker_id=worker.id,actor_type=worker.worker_type,resource=worker.worker_type,task_id=task.id)
                     vehicle_resource.release(vehicle_req)
                     worker.transport_available=True
@@ -680,6 +864,8 @@ class ConcurrentWarehouseRuntime:
                 raise
 
             if vehicle_req is not None:
+                if physical_req is not None:
+                    self.physical_claims[worker.id].release(physical_req)
                 self.emit("RESOURCE_RELEASED",worker_id=worker.id,actor_type=worker.worker_type,resource=worker.worker_type,task_id=task.id)
                 vehicle_resource.release(vehicle_req)
                 worker.transport_available=True
@@ -687,6 +873,7 @@ class ConcurrentWarehouseRuntime:
                 # before the orchestrator makes this executor available for new work.
                 yield self.env.timeout(0)
             self.orchestrator.complete(worker, task)
+            yield from self._return_to_parking(worker)
 
     def _release_group(self, release_min, orders):
         yield self.env.timeout(max(0, release_min - self.env.now))
@@ -775,8 +962,6 @@ class ConcurrentWarehouseRuntime:
             w = WorkerState(id=f"{prefix}-{i+1:03d}", worker_type=actor_type, location=start_loc)
             self.workers.append(w)
             self.worker_status[w.id] = "IDLE"
-            self.orchestrator.register_worker(w)
-            self.env.process(self._worker_loop(w))
 
         # If the picking actor is not the same as a configured transport mode,
         # expose persistent transport-only carriers so material legs can seize
@@ -803,6 +988,17 @@ class ConcurrentWarehouseRuntime:
                 self.transport_only_ids.add(wid)
                 self.worker_status[wid]="IDLE"
                 used.add(wid)
+        self.parking.initialize(self.workers)
+        for worker in self.workers:
+            if self._no_blocking_location(worker.location):
+                raise ValueError(f"{worker.id} requires a compatible home bay because dispatch at "
+                                 f"{worker.location} prohibits stationary resources")
+            if worker.id not in self.transport_only_ids:
+                self.orchestrator.register_worker(worker)
+                self.env.process(self._worker_loop(worker))
+        if self.traffic and (self.traffic.following.edges or self.parking.assignments):
+            self.physical_claims = {w.id: Resource(self.env, 1, "PHYSICAL::"+w.id)
+                                    for w in self.workers if w.worker_type in ("forklift", "amr", "agv")}
         self.env.process(self._release_controller(orders))
         self.prepared = True
 
@@ -868,12 +1064,32 @@ class ConcurrentWarehouseRuntime:
         try:
             st=float(edge.get("start_min",0)); en=max(st+1e-9,float(edge.get("end_min",st)))
             q=max(0.0,min(1.0,(float(visual_time)-st)/(en-st)))
+            if motion := edge.get("motion"):
+                q = motion_progress(motion["distance_ft"], motion["accel"], motion["decel"],
+                                    motion["peak"], (float(visual_time)-st)*60) / motion["distance_ft"]
             return {"node_id":edge.get("to_node"),"edge_id":edge.get("edge_id"),
                     "x":float(a["x"])+(float(b["x"])-float(a["x"]))*q,
                     "y":float(a["y"])+(float(b["y"])-float(a["y"]))*q,
+                    **({"orientation_deg": edge["orientation_deg"]} if "orientation_deg" in edge else {}),
                     "edge_progress":q}
         except Exception:
             return None
+
+    def following_report(self):
+        if not self.traffic:
+            return {}
+        report = self.traffic.following.report()
+        corridors = {row["corridor_id"] for row in report["edges"].values() if row["corridor_id"]}
+        segments = {row["segment_id"] for row in report["edges"].values()}
+        report["waiting"] = {worker: {**data, "elapsed_seconds":max(0, (self.env.now-data["since_min"])*60)}
+                             for worker, data in self.following_waits.items()
+                             if data.get("corridor_id") in corridors or data.get("segment_id") in segments
+                             or data.get("holding_path") or data.get("admission_path")}
+        report["authorities"] = {worker: data for worker, data in self.following_authority.items()
+                                 if data.get("corridor_id") in corridors}
+        report["aisle_approaches"] = self.traffic.aisle_approaches
+        report["aisle_approach_errors"] = self.traffic.aisle_approach_errors
+        return report
 
     def live_snapshot(self, visual_time=None):
         vt=float(self.env.now if visual_time is None else visual_time)
@@ -882,6 +1098,12 @@ class ConcurrentWarehouseRuntime:
             motion=self.active_motion.get(w.id)
             edge=self.active_edge.get(w.id)
             pos=self._edge_position(edge,vt) if edge else (self._motion_position(motion,vt) if motion else self._node_xy(w.location))
+            held_node = self.worker_navigation_node.get(w.id)
+            if held_node:
+                pos = self._node_xy(held_node) or pos
+            home = self.parking.home(w)
+            if home and pos and pos.get("node_id") == home["node_id"] and not edge:
+                pos["orientation_deg"] = float(home["orientation_deg"])
             route=[]
             if motion:
                 if motion.get("path_points"):
@@ -894,12 +1116,16 @@ class ConcurrentWarehouseRuntime:
             workers.append({
                 "worker_id":w.id,"status":self.worker_status.get(w.id,"IDLE"),
                 "task_id":self.worker_task.get(w.id),"location":w.location,
+                "traffic_control_node_id":edge["to_node"] if edge and self.worker_status.get(w.id)=="STOPPED AT TRAFFIC CONTROL" else None,
                 "current_job_id":w.current_job_id,"execution_state":w.execution_state,
                 "tasks_completed":w.tasks_completed,"distance_ft":round(w.distance_ft,1),
                 "position":pos,"route":route,"current_edge":dict(edge) if edge else None,"tour_route":list(tour.get("points") or []),
+                "parking_home_id":home["id"] if home else None,
                 "tour_stops":list(tour.get("stops") or []),
                 "task_details":({"order_ids":list(self.tasks[self.worker_task[w.id]].order_ids),"stops":list(self.tasks[self.worker_task[w.id]].stops),"priority":self.tasks[self.worker_task[w.id]].priority} if self.worker_task.get(w.id) in self.tasks else None),
                 "destination":motion.get("to_location") if motion else None,
+                "operational_destination":self.worker_destination.get(w.id),
+                "immediate_navigation_node_id":self.worker_navigation_node.get(w.id) or (edge.get("to_node") if edge else None),
                 "bin_route_check":dict(self.worker_bin_route_check.get(w.id) or {}),
             })
         xs=[]; ys=[]
@@ -929,7 +1155,11 @@ class ConcurrentWarehouseRuntime:
             "traffic_blocked_minutes":round(sum(self.traffic.blocked.values()),3) if self.traffic else 0,
             "traffic_policy_wait_minutes":round(sum(self.traffic.policy_wait_minutes.values()),3) if self.traffic else 0,
             "traffic_policy_events":dict(self.traffic.policy_events) if self.traffic else {},
+            "following": self.following_report(),
+            "parking": self.parking.snapshot(),
             "traffic_policy":dict(self.traffic.policies) if self.traffic else {},
+            "traffic_control_initialized_count":len(self.traffic.control_points) if self.traffic else 0,
+            "traffic_control_points":self.traffic.control_point_snapshot() if self.traffic else [],
             "event_count":len(self.log),
         }
 
@@ -969,6 +1199,19 @@ class ConcurrentWarehouseRuntime:
             "traffic_policy_wait_minutes":round(sum(self.traffic.policy_wait_minutes.values()),3) if self.traffic else 0,
             "traffic_policy_events":dict(self.traffic.policy_events) if self.traffic else {},
             "traffic_policy":dict(self.traffic.policies) if self.traffic else {},
+            "following": self.following_report(),
+            "parking": self.parking.snapshot(),
+            "traffic_time_minutes": ({
+                "exclusive_segment": sum(v for k,v in self.traffic.blocked.items() if k.startswith("SEG::")),
+                "following_clearance": self.traffic.following.wait_minutes.get("clearance",0),
+                "direction_conflict": self.traffic.following.wait_minutes.get("direction",0),
+                "junction": sum(v for k,v in self.traffic.blocked.items() if k.startswith("JUNCTION::"))
+                            + self.traffic.following.wait_minutes.get("junction",0),
+                "controlled_aisle": sum(v for k,v in self.traffic.blocked.items() if k.startswith("CONTROL::")),
+                "stop_dwell": sum(v for k,v in self.traffic.policy_wait_minutes.items() if k.startswith("STOP::")),
+                "vehicle_travel": sum(w.travel_minutes for w in self.workers),
+            } if self.traffic else {}),
+            "fleet_utilization": total_worker_minutes/(makespan*picker_count) if makespan*picker_count else 0,
             "peak_edge_occupancy":dict(self.traffic.edge_peak) if self.traffic else {},
             "peak_intersection_occupancy":dict(self.traffic.node_peak) if self.traffic else {},
             "worker_summary":[{"worker_id":w.id,"tasks_completed":w.tasks_completed,"distance_ft":round(w.distance_ft,1),

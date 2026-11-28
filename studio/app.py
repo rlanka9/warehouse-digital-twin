@@ -24,9 +24,13 @@ from pydantic import BaseModel
 
 from warehouse_des.process.model import ProcessModel
 from studio.build_info import BUILD_VERSION, BUILD_NUMBER, PRODUCT_NAME, build_info
+from studio.project_store import project_router
 from warehouse_des.simulation import Simulation, generate
 from warehouse_des.runtime import ConcurrentWarehouseRuntime, generate_orders
-from warehouse_des.designer import compile_runtime_package
+from warehouse_des.designer import add_parking_topology, compile_runtime_package, designer_graph_to_physical
+from warehouse_des.physical.occupancy import compile_occupancy, compile_profiles, following_configuration_id
+from warehouse_des.control_points import control_configuration_id
+from warehouse_des.parking import compile_parking
 from warehouse_des.spatial_master import infer_spatial_master, designer_mapping_rows, build_layout_hierarchy, apply_storage_profile, apply_aisle_profile, RACK_PROFILE_PRESETS
 from warehouse_des.layout_mapping import apply_layout_mapping, validate_layout_anchors, spatial_mapping_rows, build_zone_block_plan, generate_zone_block_anchors, build_designer_handoff, build_designer_project, build_aisle_modules, module_anchor
 from warehouse_des.layout_evidence import analyze_layout_labels, reconcile_layout_aisles, build_drawing_guided_aisle_plan
@@ -69,6 +73,8 @@ class RuntimeRequest(BaseModel):
 class LiveAdvanceRequest(BaseModel):
     session_id: str
     delta_minutes: float = 0.1
+    target_min: float | None = None
+    after_event_cursor: int | None = None
     max_events: int = 20000
     # Optional study horizon supplied by the simulation UI. Reaching the
     # selected horizon is a valid completed experiment even when backlog and
@@ -95,6 +101,7 @@ def _default_data_root() -> Path:
     return Path.home() / "WarehouseDigitalTwinData"
 
 PERSISTENT_DATA_ROOT = _default_data_root()
+app.include_router(project_router(lambda: PERSISTENT_DATA_ROOT))
 ANALYTICS_RUN_DIR = PERSISTENT_DATA_ROOT / "simulation_runs"
 OBSERVED_BASELINE_FILE = PERSISTENT_DATA_ROOT / "observed_as_is_baseline.json"
 LEGACY_LOCAL_STATE_DIR = ROOT / ".studio_state"
@@ -375,6 +382,7 @@ def _runtime_run_analytics(session_id: str, session: dict[str, Any]) -> dict[str
         "completion_reason":session.get("completion_reason") or ("DES_COMPLETE" if not bool(rt.env.q) else "IN_PROGRESS"),
         "simulation_end_min":round(makespan,3),
         "metrics":metrics,"coverage":coverage,"aisle_integrity":aisle_integrity,"hourly":list(hourly.values()),"workers":workers,
+        "parking": summary.get("parking") or {},
         "distributions":{
             "order_cycle_min":{"n":len(order_cycles),"avg":metrics["avg_order_cycle_min"],"median":metrics["median_order_cycle_min"],"p95":metrics["p95_order_cycle_min"]},
             "task_wait_min":{"n":len(task_waits),"avg":metrics["avg_task_wait_min"],"p95":metrics["p95_task_wait_min"]},
@@ -1593,9 +1601,14 @@ async def apply_designer_runtime(request: Request):
         package = body.get("package") if isinstance(body, dict) else None
         if not isinstance(package, dict):
             raise ValueError("Missing runtime package")
-        graph = ((package.get("layout") or {}).get("travel_graph") or {})
+        layout = package.get("layout") or {}
+        graph = layout.get("travel_graph") or {}
         if not graph.get("nodes"):
             raise ValueError("Runtime package has no routing nodes")
+        if layout.get("parking_positions") or layout.get("parking_zones"):
+            graph["parking"] = compile_parking(layout, graph, package.get("supply"))
+        else:
+            graph.pop("parking", None)
 
         # Prefer the canonical Data/SAP reconciled workload when selected.  Otherwise, if the
         # user imported a simulation-ready workload previously, preserve and revalidate that
@@ -1919,6 +1932,79 @@ def get_applied_designer_runtime():
         return JSONResponse(status_code=404, content={"error":"No warehouse has been applied to simulation"})
     return APPLIED_DESIGNER_RUNTIME
 
+
+@app.post("/api/designer/physical-profile/validate")
+def validate_physical_profile(profile_id: str, supply: dict):
+    profile = compile_profiles(supply).get(profile_id)
+    if profile is None:
+        return JSONResponse(status_code=422, content={"error": "Enter a profile ID."})
+    return profile
+
+
+@app.post("/api/designer/following/preview")
+def preview_following(req: DesignerRuntimeRequest):
+    package = req.package
+    try:
+        graph_runtime = ConcurrentWarehouseRuntime(compile_runtime_package(package))
+        preview = following_report(package, graph_runtime, None)
+        session = LIVE_SESSIONS.get(ACTIVE_LIVE_SESSION_ID) or {}
+        live = session.get("following_identity") or {}
+        if (preview["identity"]["configuration_id"] == live.get("configuration_id") and
+                preview["identity"]["project_id"] and preview["identity"]["project_id"] == live.get("project_id") and
+                preview["identity"]["warehouse_id"] == live.get("warehouse_id")):
+            preview["live"] = (session.get("last_snapshot") or {}).get("following")
+        return preview
+    except (KeyError, TypeError, ValueError) as exc:
+        return JSONResponse(status_code=422, content={"error": str(exc)})
+
+
+def following_report(package, runtime, timestamp):
+    layout = package.get("layout") or {}
+    identity = {"project_id": package.get("project_id"), "project_revision": package.get("project_revision"),
+                "warehouse_id": package.get("warehouse_id"),
+                "configuration_id": following_configuration_id(layout, package.get("supply") or {})}
+    return {"identity": identity, "time_min": timestamp,
+            "paths": [{"id": p["id"], "name": p.get("name") or p["id"], "policy": p["occupancy"]}
+                      for p in layout.get("paths", []) if (p.get("occupancy") or {}).get("mode") == "SAME_DIRECTION_FOLLOWING"],
+            "following": runtime.following_report()}
+
+
+@app.get("/api/designer/runtime/traffic-policy")
+def get_applied_traffic_policy(identity_only: bool = False):
+    """Confirm the policy the DES compiler derives from the accepted package."""
+    package = APPLIED_DESIGNER_RUNTIME
+    if package is None:
+        return JSONResponse(status_code=404, content={"error": "No applied warehouse"})
+    if identity_only:
+        return {"warehouse_id":package.get("warehouse_id"),"project_id":package.get("project_id"),
+                "configuration_id":control_configuration_id(package.get("layout") or {}),
+                "following_configuration_id":following_configuration_id(package.get("layout") or {}, package.get("supply") or {}),
+                "project_revision":package.get("project_revision")}
+    try:
+        traffic = compile_runtime_package(package)["traffic"]
+    except Exception:
+        return JSONResponse(status_code=422, content={"error": "Applied policy compilation failed"})
+    session = LIVE_SESSIONS.get(ACTIVE_LIVE_SESSION_ID) or {}
+    identity = traffic["control_point_identity"]
+    session_identity = (session.get("scenario") or {}).get("traffic", {}).get("control_point_identity")
+    manager = session["runtime"].traffic if session_identity == identity else None
+    runtime_points = manager.control_point_snapshot() if manager else None
+    return {
+        "warehouse_id": package.get("warehouse_id"),
+        "applied_at": package.get("applied_at"),
+        "policies": {
+            key: traffic["policies"].get(key)
+            for key in ("minimum_separation_m", "junction_stop_seconds", "approach_speed_mph", "right_of_way")
+        },
+        "control_point_count": len(traffic["control_points"]),
+        "control_points": traffic["control_points"],
+        "control_point_diagnostics": traffic["control_point_diagnostics"],
+        "control_point_counts": {**traffic["control_point_counts"], "applied":len(traffic["control_points"]),
+                                 "runtime_initialized":len(runtime_points) if runtime_points is not None else None,
+                                 "encountered":sum(point["activation_count"]>0 for point in runtime_points) if runtime_points is not None else None},
+        "control_point_identity": identity,
+    }
+
 @app.get("/api/designer/runtime/project")
 def get_applied_designer_project():
     """Rehydrate the exact applied runtime snapshot as a native Designer project.
@@ -1968,8 +2054,11 @@ def designer_live_start(req: DesignerRuntimeRequest):
         # Streaming replay cursor: the browser receives immutable DES events once,
         # then renders continuously between their authoritative timestamps.
         LIVE_SESSIONS[sid]={"runtime":runtime,"visual_time":0.0,"scenario":scenario,"last_snapshot":snap,"stream_cursor":len(runtime.log),"warehouse_id":req.package.get("warehouse_id"),"data_mode":((req.package.get("data_input") or {}).get("mode") or "generated"),"run_label":req.package.get("run_label"),"operational_source":((req.package.get("supply") or {}).get("operational_source") or "Warehouse operations time study")}
+        active_following = following_report(req.package, runtime, 0)
+        LIVE_SESSIONS[sid]["following_identity"] = active_following["identity"]
         ACTIVE_LIVE_SESSION_ID=sid
-        return {"session_id":sid,"snapshot":snap,"scenario":scenario,"events":runtime.log[:],"event_cursor":len(runtime.log)}
+        return {"session_id":sid,"snapshot":snap,"scenario":scenario,"events":runtime.log[:],
+                "event_cursor":len(runtime.log),"following":active_following}
     except Exception as exc:
         return JSONResponse(status_code=400, content={"error":str(exc)})
 
@@ -2047,10 +2136,17 @@ def live_advance(req: LiveAdvanceRequest):
         return JSONResponse(status_code=404, content={"error":"Live simulation session not found"})
     try:
         rt=session["runtime"]
-        delta=max(0.0,min(float(req.delta_minutes),240.0))
-        target=float(session["visual_time"])+delta
-        cursor=int(session.get("stream_cursor", len(rt.log)))
+        current=float(session["visual_time"])
+        requested=current+float(req.delta_minutes) if req.target_min is None else req.target_min
+        target=max(current,min(requested,current+240.0))
+        cursor=req.after_event_cursor if req.after_event_cursor is not None else int(session.get("stream_cursor", len(rt.log)))
+        if not 0 <= cursor <= len(rt.log):
+            return JSONResponse(status_code=409,content={"error":"Playback event cursor is outside the live session"})
         rt.advance_to(target,max_events=max(1,min(int(req.max_events),200000)))
+        next_event=rt.env.peek()
+        if next_event is not None and next_event <= target:
+            # The event budget was exhausted before authorizing the requested time.
+            target=max(current,rt.env.now)
         session["visual_time"]=target
         if req.horizon_min is not None:
             session["run_horizon_min"]=max(0.0,float(req.horizon_min))
@@ -2120,7 +2216,7 @@ def live_latest():
     if not session:
         return JSONResponse(status_code=404, content={"error":"No active live simulation session"})
     snap=session.get("last_snapshot") or session["runtime"].live_snapshot(session.get("visual_time",0.0))
-    return {"session_id":sid,"snapshot":snap}
+    return {"session_id":sid,"snapshot":snap,"following_identity":session.get("following_identity")}
 
 @app.get("/api/omniverse/state")
 def omniverse_state():
@@ -2383,6 +2479,48 @@ def experiment_studio(): return FileResponse(Path(__file__).parent/'static'/'exp
 @app.get('/travel-path-designer')
 def travel_path_designer():
     return FileResponse(Path(__file__).parent / 'static' / 'travel_path_designer.html')
+
+
+@app.get("/following-report.js")
+def following_report_script():
+    return FileResponse(Path(__file__).parent / "static" / "following_report.js", media_type="text/javascript")
+
+
+@app.get("/designer-occupancy.js")
+def designer_occupancy_script():
+    return FileResponse(Path(__file__).parent / "static" / "designer_occupancy.js", media_type="text/javascript")
+
+
+@app.get("/designer-parking.js")
+def designer_parking_script():
+    return FileResponse(Path(__file__).parent / "static" / "designer_parking.js", media_type="text/javascript")
+
+
+@app.post("/api/designer/parking/compile")
+def preview_designer_parking(payload: dict[str, Any]):
+    layout, graph, supply = (payload.get(key) or {} for key in ("layout", "graph", "supply"))
+    report = compile_parking(layout, graph, supply)
+    if not report["compiled"]:
+        return report
+    physical = designer_graph_to_physical(graph)
+    profiles = compile_profiles(supply)
+    compile_occupancy(layout, graph, physical["edges"], profiles)
+    add_parking_topology(physical, report)
+    runtime = ConcurrentWarehouseRuntime({"parking": report, "physical_network": physical,
+        "traffic": {"physical_profiles": profiles, "profile_by_mode": supply.get("profile_by_mode") or {},
+                    "policies": layout.get("traffic_policies") or {}}})
+    report["execution_validation"] = runtime.parking.validation
+    report["summary"]["executable_capacity"] = {mode: sum(
+        not row["errors"] and row["mode_errors"].get(mode) == [] for row in runtime.parking.validation.values())
+        for mode in report["summary"]["capacity"]}
+    for zone in report["zones"]:
+        validation = [runtime.parking.validation[bay] for bay in zone["position_ids"]
+                      if bay in runtime.parking.validation]
+        zone["executable_capacity"] = sum(not row["errors"] and any(not errors for errors in row["mode_errors"].values())
+                                          for row in validation)
+        zone["execution_errors"] = sorted({error for row in validation
+            for error in [*row["errors"], *(e for errors in row["mode_errors"].values() for e in errors)]})
+    return report
 
 # --- Unified PADC capability layer -------------------------------------------------
 PADC_HUB = ROOT / "studio" / "static" / "padc_hub.html"

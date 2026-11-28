@@ -27,8 +27,9 @@ def test_simulation_open_designer_requests_applied_runtime_restore():
     assert "/designer?applied_runtime=1&wmsdiag=1" in text
 
 
-def test_designer_boot_prioritizes_applied_runtime_before_local_draft():
+def test_designer_boot_prioritizes_applied_runtime_before_server_project():
     text=open('studio/static/travel_path_designer.html',encoding='utf-8').read()
-    assert "params.get('applied_runtime')==='1'" in text
-    assert "fetch('/api/designer/runtime/project')" in text
-    assert "if(!appliedRuntimeLoaded&&!spatialProjectLoaded)" in text
+    boot=text.split('async function bootDesignerProject(){',1)[1]
+    assert "params.get('applied_runtime')==='1'" in boot
+    assert boot.index("'/api/designer/runtime/project'") < boot.index("await loadServerProject(reference)")
+    assert "setDesignerProject(value)" in boot

@@ -50,7 +50,7 @@ def test_live_ui_displays_traffic_resource_owner_and_wait_details():
     assert "trafficWait={type:'JUNCTION'" in html
     assert "Owned by:" in html
     assert "Queue position:" in html
-    assert "WAIT ${w.trafficWait.type} · OWNER" in html
+    assert "Waiting for: <strong>${safe(sw.trafficWait.type)}" in html
 
 def test_segment_owner_handoff_is_visible_without_unknown_gap():
     net=WarehouseNetwork.from_dict({
@@ -68,3 +68,10 @@ def test_segment_owner_handoff_is_visible_without_unknown_gap():
     env.run()
     wait=next(x for x in events if x[1]=='SEGMENT_WAIT_BEGIN' and x[2]['worker_id']=='FORKLIFT-003')
     assert wait[2]['current_owner']=='FORKLIFT-002'
+
+    wait = next(data for _, event, data in events if event == "SEGMENT_WAIT_BEGIN")
+    assert wait["blocking_rule"] == "Exclusive physical segment"
+    assert wait["segment_length_ft"] == 10
+    assert (wait["from_node"], wait["to_node"]) == ("A", "B")
+    releases = [(t, data["worker_id"]) for t, event, data in events if event == "SEGMENT_RELEASED"]
+    assert releases == [(1, "FORKLIFT-001"), (2, "FORKLIFT-002"), (3, "FORKLIFT-003")]

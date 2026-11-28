@@ -69,7 +69,7 @@ def test_live_ui_pins_waiting_worker_to_aisle_mouth_and_runtime_guards_entry():
     html=(root/'studio/static/network_simulation.html').read_text()
     runtime=(root/'warehouse_des/runtime/runtime.py').read_text()
     assert "AISLE_WAIT_BEGIN" in html
-    assert "waitingNode&&nodeMap.get(waitingNode)" in html
+    assert "const held=waitingNode?nodeMap.get(waitingNode):null" in html
     assert "WAITING FOR AISLE" in html
     assert "AISLE_ENTRY_WITHOUT_LOCK" in runtime
     assert "entry_node=nodes[i]" in runtime

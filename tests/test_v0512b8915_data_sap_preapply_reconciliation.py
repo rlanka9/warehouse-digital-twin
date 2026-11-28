@@ -15,7 +15,7 @@ def _pkg():
 
 def test_data_page_does_not_require_runtime_apply_for_reconciliation():
     html=Path('studio/static/data_sap.html').read_text(encoding='utf-8')
-    assert 'currentDesignerContext()' in html
+    assert 'warehouseSimulationStudioProject' not in html
     assert 'Authoritative AI Spatial Builder model detected' in html
     assert '/api/data/sap/reconcile-current' in html
     assert '/api/designer/current-spatial-context' in html

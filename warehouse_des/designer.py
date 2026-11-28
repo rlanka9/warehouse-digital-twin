@@ -1,5 +1,8 @@
 from __future__ import annotations
 from copy import deepcopy
+from warehouse_des.control_points import control_configuration_id, control_points_for_layout, map_control_points
+from warehouse_des.parking import compile_parking
+from warehouse_des.physical.occupancy import compile_occupancy, compile_profiles
 
 MODE_MAP={"walk":"picker","picker":"picker","forklift":"forklift","amr":"amr","agv":"agv","cart":"picker","conveyor":"conveyor"}
 
@@ -118,14 +121,7 @@ def designer_graph_to_physical(graph:dict, warehouse:str|None=None)->dict:
         cap=1 if physical_aisle_id else max(1,int((c or {}).get('capacity',e.get('control_capacity',1))))
         clearance=float((c or {}).get('clearance_seconds',e.get('control_clearance_s',0)) or 0)
         edges.append({"id":str(e.get('id') or f'DE{i:05d}'),"a":str(e['from']),"b":str(e['to']),"distance_ft":float(e.get('length_ft',1)),"capacity":max(1,int(e.get('capacity',1))),"bidirectional":False,"speed_limit_ft_s":float(e.get('speed_ft_s',0) or 0) or None,"allowed_modes":modes,"control_group":group,"control_capacity":cap,"control_clearance_s":clearance,"physical_aisle_id":physical_aisle_id})
-    policy_points=[]
-    for cp0 in deepcopy(graph.get("traffic_policy_points") or []):
-        cp=dict(cp0)
-        if not cp.get("node_id") and nodes:
-            x=float(cp.get("x_ft",0) or 0); y=float(cp.get("y_ft",0) or 0)
-            near=min(nodes,key=lambda n:(float(n.get("x",0))-x)**2+(float(n.get("y",0))-y)**2)
-            cp["node_id"]=near["id"]
-        policy_points.append(cp)
+    policy_points=deepcopy(graph.get("traffic_policy_points") or [])
     return {"nodes":nodes,"edges":edges,"metadata":{"warehouse":warehouse,"source":"warehouse-layout-designer","traffic_policies":deepcopy(graph.get("traffic_policies") or {}),"traffic_policy_points":policy_points}}
 
 def compile_runtime_package(pkg:dict)->dict:
@@ -160,6 +156,7 @@ def compile_runtime_package(pkg:dict)->dict:
     if not pack_candidates:
         pack_candidates=[n['id'] for n in physical['nodes'] if n.get('kind')=='operational_zone']
     start_location=pack_candidates[0] if pack_candidates else physical['nodes'][0]['id']
+    authored_start = start_location
     # An IN port is one-way into an operational zone. Start/return on the
     # travel-network side of that port so a forklift can depart again.
     if start_location.startswith("OPPORT:"):
@@ -330,7 +327,28 @@ def compile_runtime_package(pkg:dict)->dict:
             "terminate":bool(z.get("material_flow_terminated") or z.get("terminate")),
         })
 
+    layout=pkg["layout"]
+    destination_types = {"pack": "PACKING_STATION", "packing": "PACKING_STATION",
+                         "consolidation": "PACKING_STATION", "staging": "SHIPPING_STAGING",
+                         "shipping_staging": "SHIPPING_STAGING", "loading": "LOADING_DOCK",
+                         "shipping": "LOADING_DOCK", "loading_dock": "LOADING_DOCK",
+                         "drop": "DROP_ZONE", "induction": "DROP_ZONE", "drop_induction": "DROP_ZONE"}
+    destinations = {str(z["id"]): {"id": z["id"], "type": destination_types.get(z.get("role"), "OTHER"),
+                                   "name": z.get("name")} for z in op_zones if z.get("id")}
+    for node in raw_nodes.values():
+        zone = destinations.get("OP:" + str(node.get("operational_zone_id")))
+        if zone and node.get("type") == "operational_port":
+            destinations[node["id"]] = zone
+    if authored_start in destinations and (authored_start == start_location or any(
+            e.get("from") == start_location and e.get("to") == authored_start for e in graph["edges"])):
+        destinations[start_location] = destinations[authored_start]
+    policies=deepcopy((layout.get("traffic_policies") if "traffic_policies" in layout else graph.get("traffic_policies")) or {})
+    compiled_points=physical["metadata"]["traffic_policy_points"]
+    authored_points=control_points_for_layout(layout,compiled_points)
+    diagnostics=map_control_points(authored_points,physical["nodes"],physical["edges"],reachable,pkg.get("warehouse_id"),policies)
     scenario={
+      "parking":compile_parking(layout, graph, supply),
+      "operational_destinations":destinations,
       "name":f"{pkg.get('warehouse_name','Warehouse')} - Rack Task DES",
       "warehouse":pkg.get('warehouse_name','Warehouse'),"seed":int(demand.get("seed",42)),"physical_mode":"strict","physical_network":physical,
       "resources":{"picker":{"capacity":max(1,int(supply.get('pickers',1)))},"packer":{"capacity":max(0,int(supply.get('packers',0)))},"forklift":{"capacity":forklift_count},"amr":{"capacity":max(0,int(supply.get('amrs',0))) }},
@@ -365,12 +383,39 @@ def compile_runtime_package(pkg:dict)->dict:
       "demand":{"orders":len(real_orders) if real_orders else orders,"release_window_minutes":max([shift]+[float(x.get('release_time',0)) for x in real_orders]),"stops":demand_stops,"stops_per_order":min(avg_lines,len(demand_stops)),"source":"real_wms" if real_orders else "generated","real_orders":real_orders},
       "release":{"mode":"historical" if real_orders else str(demand.get('release_mode','continuous')).lower(),"wave_interval_minutes":float(demand.get("wave_interval_minutes",120))},
       "dispatch":{"mode":"graph_nearest"},
-      "traffic":{"routing_occupancy_penalty_ft":60,"within_capacity_slowdown":0.12,"policies":deepcopy((graph or {}).get("traffic_policies") or {}),"control_points":deepcopy((physical.get("metadata") or {}).get("traffic_policy_points") or [])},
+      "traffic":{"routing_occupancy_penalty_ft":60,"within_capacity_slowdown":0.12,"policies":policies,
+                 "control_points":[point for point in diagnostics if point["mapped"]],
+                 "control_point_diagnostics":diagnostics,
+                 "control_point_identity":{"warehouse_id":pkg.get("warehouse_id"),"project_id":pkg.get("project_id"),
+                                           "project_revision":pkg.get("project_revision"),
+                                           "configuration_id":control_configuration_id(pkg["layout"])},
+                 "control_point_counts":{"authored":len(authored_points),
+                                         "enabled":sum(point.get("enabled") is not False for point in authored_points),
+                                         "compiled":len(compiled_points),"mapped":sum(point["mapped"] for point in diagnostics)}},
       "task_generation":{"mode":"discrete_order","batch_size":1,"source":"logical_bins","bin_catalog":bin_catalog},
       "process_config":process_config,
       "material_flow":{"enabled":bool(material_stages),"process":"outbound","stages":material_stages},
       "data_input":{k:v for k,v in data_input.items() if k!='workload'},
       "designer_runtime":{"rack_access_locations":len(rack_nodes),"reachable_rack_access_locations":len(reachable_racks),"unreachable_rack_access_locations":len(rack_nodes)-len(reachable_racks),"logical_bins":sum(len(r.get("bins") or []) for r in raw_racks),"reachable_logical_bins":len(bin_catalog),"mapped_logical_bins":mapped_bins,"start_location":start_location,"actor_type":actor_type,"worker_count":actor_count,"staging_fallback":staging_fallback,"material_stages":len(material_stages),"data_source":"real_wms" if real_orders else "generated","real_wms_orders":len(real_orders)},
     }
+    profiles = compile_profiles(supply)
+    compile_occupancy(pkg["layout"], graph, physical["edges"], profiles)
+    approach_names = {p["id"]: p.get("name") or p["id"] for p in pkg["layout"].get("paths", [])
+                      if p.get("network_role") == "aisle_approach"}
+    raw_by_id = {e.get("id"): e for e in graph["edges"]}
+    for edge in physical["edges"]:
+        raw = raw_by_id.get(edge["id"], {})
+        edge["width_ft"] = raw.get("width_ft")
+        edge["aisle_approach"] = approach_names.get(raw.get("path_id"))
+    scenario["traffic"]["physical_profiles"] = profiles
+    scenario["traffic"]["profile_by_mode"] = supply.get("profile_by_mode") or {}
+    add_parking_topology(physical, scenario["parking"])
     return scenario
+
+
+def add_parking_topology(physical, parking):
+    for bay in parking["compiled"]:
+        physical["nodes"].append({"id": bay["node_id"], "kind": "parking_position",
+                                  "x": float(bay["x_ft"]), "y": float(bay["y_ft"])})
+        physical["edges"].append(bay["connection"])
 

@@ -30,6 +30,9 @@ class Edge:
     control_capacity: int = 1
     control_clearance_s: float = 0.0
     physical_aisle_id: str | None = None
+    occupancy: dict = field(default_factory=dict)
+    width_ft: float | None = None
+    aisle_approach: str | None = None
 
 
 class WarehouseNetwork:

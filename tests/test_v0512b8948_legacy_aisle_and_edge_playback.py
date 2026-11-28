@@ -32,8 +32,8 @@ def test_legacy_rack_serving_path_becomes_capacity_one_physical_aisle():
 def test_simulation_playback_uses_actual_edge_timing_not_whole_route_estimate():
     from pathlib import Path
     html=(Path(__file__).resolve().parents[1]/'studio'/'static'/'network_simulation.html').read_text()
-    body=html.split('function travelPosition(tr,t){',1)[1].split('\nfunction stateAt(',1)[0]
-    assert 'actual DES edge occupancy' in body
-    assert 'WAITING FOR AISLE' in body
+    body=html.split('function travelPosition(leg,time){',1)[1].split('\nfunction newResourceStats(',1)[0]
+    assert 'The edge grant is authoritative' in body
+    assert 'Math.max(0,Math.min(1' in body
     assert 'estimated_end_min' not in body
-    assert 'return {...last.b' in body
+    assert 'leg.a.x+(leg.b.x-leg.a.x)*q' in body

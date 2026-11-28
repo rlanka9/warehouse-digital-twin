@@ -21,10 +21,11 @@
 <span class="spacer"></span>
 <label>Speed <select id="speed"><option value="1" selected>1×</option><option value="5">5×</option><option value="10">10×</option><option value="30">30×</option><option value="60">60×</option></select></label>
 <label>Horizon <select id="horizon"><option value="60">1 hour</option><option value="240">4 hours</option><option value="480" selected>8-hour shift</option></select></label>
-<button id="run" class="primary">▶ Run</button><button id="pause" disabled>Ⅱ Pause</button><button id="step">≫ Step</button><button id="reset">Reset</button>
+<button id="run" class="primary">▶ Run</button><button id="pause" disabled>Ⅱ Pause</button><button id="step">≫ Step</button><button id="reset">Reset</button><button id="zoomIn" aria-label="Zoom in">+</button><button id="zoomOut" aria-label="Zoom out">−</button><button id="fitCanvas" title="Drag on the canvas to pan">Fit canvas</button>
+<label>Resource labels <select id="resourceLabels"><option>Minimal</option><option selected>Compact</option><option>Detailed</option></select></label>
 </div>
 <div class="main">
-<div class="canvasCard"><div id="simstatus" class="statusbar">Loading applied warehouse…</div><svg id="svg" viewBox="0 0 1000 650"></svg><div class="legend"><span class="dot fork"></span> Forklift &nbsp; <span style="display:inline-block;width:11px;height:9px;background:#ffd166;border:1px solid #fff;margin-right:4px"></span> Material / load &nbsp; <span class="dot wait"></span> Waiting / blocked &nbsp; Orange = forklift travel network</div></div>
+<div class="canvasCard"><div id="simstatus" class="statusbar">Loading applied warehouse…</div><svg id="svg" style="touch-action:none" viewBox="0 0 1000 650"></svg><div class="legend"><span class="dot fork"></span> Forklift &nbsp; <span style="display:inline-block;width:11px;height:9px;background:#ffd166;border:1px solid #fff;margin-right:4px"></span> Material / load &nbsp; <span class="dot wait"></span> Waiting / blocked &nbsp; Orange = forklift travel network</div></div>
 <div class="right">
 <div class="card"><h3>Key Metrics</h3><table class="metrics">
 <tr><td>Simulation Clock</td><td id="mClock">00:00:00</td></tr>
@@ -34,11 +35,22 @@
 <tr><td>Forklift Utilization</td><td id="mUtil">0%</td></tr><tr><td>Travel Distance</td><td id="mDist">0 ft</td></tr>
 <tr><td>Traffic Conflicts</td><td id="mConflicts">0</td></tr><tr><td>Blocked Time</td><td id="mBlocked">0 min</td></tr>
 <tr><td>Shift Progress</td><td id="mProgress">0%</td></tr></table></div>
-<div class="card"><h3>Warehouse Orchestrator</h3><table class="metrics"><tr><td>Queued jobs</td><td id="oQueued">0</td></tr><tr><td>Active jobs</td><td id="oActive">0</td></tr><tr><td>Completed jobs</td><td id="oComplete">0</td></tr><tr><td>Failed jobs</td><td id="oFailed">0</td></tr><tr><td>Available resources</td><td id="oIdle">0</td></tr></table><div class="hint">The orchestrator releases/prioritizes jobs and assigns complete jobs to resources. Executors retain job ownership through traffic and aisle waits until COMPLETE or FAILED.</div></div><div class="card"><h3>Traffic Policy</h3><div id="trafficPolicyRun" class="hint">Loading configured traffic rules…</div></div>
+<div class="card"><h3>Warehouse Orchestrator</h3><table class="metrics"><tr><td>Queued jobs</td><td id="oQueued">0</td></tr><tr><td>Active jobs</td><td id="oActive">0</td></tr><tr><td>Completed jobs</td><td id="oComplete">0</td></tr><tr><td>Failed jobs</td><td id="oFailed">0</td></tr><tr><td>Available resources</td><td id="oIdle">0</td></tr></table><div class="hint">The orchestrator releases/prioritizes jobs and assigns complete jobs to resources. Executors retain job ownership through traffic and aisle waits until COMPLETE or FAILED.</div></div><div class="card"><h3>Traffic Policy</h3><div id="trafficPolicyRun" class="hint">Loading configured traffic rules…</div><label><input type="checkbox" id="showTrafficControls" checked> Show traffic controls</label>
+<div id="trafficControlFreshness" class="muted" role="status"></div>
+<div id="trafficControlCounts" class="muted"></div><div id="trafficControlRenderErrors" class="muted" role="status"></div><button id="exportSimulationTrafficDiagnostics">Export Simulation Diagnostics</button>
+<div id="trafficControlMapping" class="muted"></div>
+<div id="trafficControlInspector" class="inspector muted">Select an applied control point on the canvas.</div></div>
 <div class="card"><h3>Capacity Check</h3><div id="capacityCheck" class="muted">Run the simulation to compare released demand with observed DES throughput.</div></div>
 <div class="card"><h3>Data Source</h3><div id="dataSourceStatus" class="muted">Loading data-source selection…</div><div class="hint" style="margin-top:8px"><b>Import reconciled WMS workload</b></div><input id="realWorkloadFile" type="file" accept=".json" style="width:100%;margin-top:6px"><div class="supplyactions"><button id="importRealWorkload" class="primary">Import Reconciled WMS Workload</button><button id="useGeneratedWorkload">Use Generated Demand</button></div><div id="workloadImportStatus" class="hint">Use a <code>warehouse-real-workload-v1</code> file exported from WMS ↔ Spatial Reconciliation.</div><div class="supplyactions"><button id="viewWmsWorkload">View Imported WMS Workload</button></div></div><div class="card" id="wmsNetworkDiagCard" style="display:none"><h3>WMS Network Coverage</h3><div id="wmsNetworkDiagSummary" class="muted">No workload network diagnostic yet.</div><div id="wmsNetworkDiagGroups"></div><div class="supplyactions"><button id="openWmsDiagDesigner">Open in Designer</button><button id="exportWmsDiag">Export Diagnostic JSON</button></div><div class="hint">This is a network-executability check after WMS ↔ Spatial reconciliation. It does not mean the SAP bins are unresolved.</div></div>
+<details class="card" id="parkingDiagnostics" hidden><summary>Resource Parking</summary>
+<div id="parkingStatus"></div><div id="parkingDetail"></div>
+<button id="exportParkingDiagnostics">Export parking diagnostics</button></details>
+<details class="card" id="resourceDiagnostics"><summary>Resource Rendering Diagnostics</summary>
+<pre id="resourceDiagnosticSummary" style="white-space:pre-wrap"></pre>
+<button id="exportResourceDiagnostics">Export Resource Diagnostics</button></details>
 <div class="card"><h3>Selected Forklift</h3><div id="inspector" class="inspector muted">Select a forklift on the canvas or in Resources.</div></div>
 <div class="card"><h3>Demand Configuration</h3><div class="demandgrid"><label for="cfgOrdersPerHour">Orders / hour</label><input id="cfgOrdersPerHour" type="number" min="0.1" step="1"><label for="cfgLinesPerOrder">Avg lines / order</label><input id="cfgLinesPerOrder" type="number" min="1" step="1"><label for="cfgUnitsPerLine">Units / line</label><input id="cfgUnitsPerLine" type="number" min="1" step="1"><label for="cfgReleaseMode">Release mode</label><select id="cfgReleaseMode"><option value="continuous">Continuous</option><option value="waveless">Waveless</option><option value="wave">Wave</option></select><label for="cfgWaveInterval">Wave interval (min)</label><input id="cfgWaveInterval" type="number" min="1" step="5"><label for="cfgShiftHours">Shift / horizon (hr)</label><input id="cfgShiftHours" type="number" min="0.25" max="24" step="0.25"><label for="cfgDemandSeed">Random seed</label><input id="cfgDemandSeed" type="number" min="0" step="1"></div><div id="demandPreview" class="hint"></div><div class="supplyactions"><button id="applyDemandSupply" class="primary">Apply Demand + Supply & Reset</button></div><div class="hint">Demand and fleet changes rebuild the DES run only. Layout and travel network remain unchanged.</div></div>
+<div class="card" id="followingActivation" role="region" aria-label="Following activation"></div>
 <div class="card"><h3>Supply & Operational Parameters</h3><div class="hint"><b>Warehouse observed baseline</b> · service times supplied by warehouse operations. Base speed 5 mph = 7.33 ft/s; 75% efficiency gives 5.50 ft/s effective travel speed. Observed handling times are not reduced again by efficiency.</div><div class="supplygrid"><label for="cfgRunLabel">Run / Scenario label</label><input id="cfgRunLabel" value="AS-IS Baseline"><label for="cfgForklifts">Forklifts</label><input id="cfgForklifts" type="number" min="1" max="50" step="1"><label for="cfgForkliftSpeed">Base Speed (ft/s)</label><input id="cfgForkliftSpeed" type="number" min="0.1" step="0.01"><label for="cfgForkliftEfficiency">Efficiency (0-1)</label><input id="cfgForkliftEfficiency" type="number" min="0.1" max="1" step="0.01"><label for="cfgForkliftCost">Cost / forklift / hr ($)</label><input id="cfgForkliftCost" type="number" min="0" step="0.01"><label for="cfgAccel">Acceleration (ft/s²)</label><input id="cfgAccel" type="number" min="0.1" step="0.1"><label for="cfgDecel">Deceleration (ft/s²)</label><input id="cfgDecel" type="number" min="0.1" step="0.1"><label for="cfgTurnSpeed">Turn speed (ft/s)</label><input id="cfgTurnSpeed" type="number" min="0.1" step="0.1"><label for="cfgLoadedFactor">Loaded speed factor</label><input id="cfgLoadedFactor" type="number" min="0.1" max="1" step="0.05"><label for="cfgLevelHeight">Bin level height (ft)</label><input id="cfgLevelHeight" type="number" min="0" step="0.1"><label for="cfgLiftSpeed">Mast lift speed (ft/s)</label><input id="cfgLiftSpeed" type="number" min="0.1" step="0.1"><label for="cfgLowerSpeed">Mast lower speed (ft/s)</label><input id="cfgLowerSpeed" type="number" min="0.1" step="0.1">
 <label for="cfgDefaultPickTime">Pick Time (sec)</label><input id="cfgDefaultPickTime" type="number" min="0" step="0.01">
 <label for="cfgConfirmTime">Confirm Time (sec)</label><input id="cfgConfirmTime" type="number" min="0" step="0.01">
@@ -57,93 +69,253 @@
 <div class="card"><h3>Task / Event Stream</h3><div id="events" class="events muted">Start the simulation to see DES events.</div></div>
 <div class="card"><h3>Applied Model</h3><div id="meta" class="muted"></div></div>
 </div></div>
+<script src="/following-report.js"></script>
 <script>
 const $=id=>document.getElementById(id), S=$('svg'), NS='http://www.w3.org/2000/svg';
+const workerStreams=new Map(), workerStates=new Map(), resourceRoster=new Map(), materialStreams=new Map();
+let resourceStats=newResourceStats(), routeSignature='', playbackCursor=0, workerLabelMode='Compact', lastPollStarted=-Infinity;
 let pkg=null,replay=null,sessionId=null,playing=false,preparing=false,pumping=false,playT=0,bufferedUntil=0,lastFrame=0,lastDashboardFrame=0,selectedWorker=null,raf=0,nodeMap=new Map(),workerEls=new Map(),materialEls=new Map(),workerPoseState=new Map(),latestWmsNetworkDiag=null;
 function el(tag,a={},parent=S){let n=document.createElementNS(NS,tag);Object.entries(a).forEach(([k,v])=>n.setAttribute(k,v));parent.appendChild(n);return n}
 function pathD(pts){return (pts||[]).map((p,i)=>(i?'L':'M')+p[0]+' '+p[1]).join(' ')}
 function safe(v){return String(v??'—').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function clock(min){let sec=Math.round((+min||0)*60),h=Math.floor(sec/3600),m=Math.floor(sec%3600/60),z=sec%60;return [h,m,z].map(v=>String(v).padStart(2,'0')).join(':')}
-function baseDraw(){S.innerHTML='';workerEls.clear();materialEls.clear();workerPoseState.clear();nodeMap.clear();if(!pkg?.layout)return;let L=pkg.layout,w=+(L.canvas?.width||1000),h=+(L.canvas?.height||650);S.setAttribute('viewBox',`0 0 ${w} ${h}`);if(L.background?.data_url)el('image',{href:L.background.data_url,x:0,y:0,width:w,height:h,opacity:.72,preserveAspectRatio:'none'});(L.racks||[]).forEach(r=>el('rect',{x:r.x,y:r.y,width:r.w,height:r.h,fill:'#17394a','fill-opacity':.25,stroke:'#74a9c4','stroke-width':.8}));(L.paths||[]).filter(p=>p.enabled!==false).forEach(p=>{let modes=p.modes||[],stroke=modes.includes('forklift')?'#ff9f43':modes.includes('conveyor')?'#46d486':'#38a9e8';el('path',{d:pathD(p.points),fill:'none',stroke,'stroke-width':Math.max(2,Math.min(6,+p.width_ft||4)),'stroke-linecap':'round','stroke-linejoin':'round',opacity:.85})});(L.operational_zones||[]).filter(o=>o.enabled!==false).forEach(o=>{o.shape==='circle'?el('circle',{cx:o.x,cy:o.y,r:o.r||20,fill:'#243d54',stroke:'#b58cff','stroke-width':3}):el('rect',{x:o.x,y:o.y,width:o.w||40,height:o.h||30,rx:5,fill:'#243d54',stroke:'#b58cff','stroke-width':3});let tx=o.shape==='circle'?o.x:o.x+(o.w||40)/2,ty=o.shape==='circle'?o.y:o.y+(o.h||30)/2,t=el('text',{x:tx,y:ty,fill:'#fff','font-size':12,'font-weight':700,'text-anchor':'middle'});t.textContent=o.name||o.role||'Zone'});let g=L.travel_graph||{},fpp=+(L.canvas?.feet_per_px||1);(g.nodes||[]).forEach(n=>{let x=Number.isFinite(+n.x)?+n.x:(Number.isFinite(+n.x_ft)?+n.x_ft/fpp:NaN),y=Number.isFinite(+n.y)?+n.y:(Number.isFinite(+n.y_ft)?+n.y_ft/fpp:NaN);if(Number.isFinite(x)&&Number.isFinite(y))nodeMap.set(n.id||n.node_id,{x,y})});el('g',{id:'routes'});el('g',{id:'materials'});el('g',{id:'workers'});}
+function baseDraw(){if(!pkg?.layout)return;let L=pkg.layout;if(viewLayout===L&&$('workers')){drawTrafficControls();return}S.innerHTML='';workerEls.clear();materialEls.clear();nodeMap.clear();let w=+(L.canvas?.width_px||L.canvas?.width||1000),h=+(L.canvas?.height_px||L.canvas?.height||650);if(viewLayout!==L){viewLayout=L;fitView=[0,0,w,h];setCanvasView(fitView)}if(L.background?.data_url)el('image',{href:L.background.data_url,x:0,y:0,width:w,height:h,opacity:.72,preserveAspectRatio:'none'});(L.racks||[]).forEach(r=>el('rect',{x:r.x,y:r.y,width:r.w,height:r.h,fill:'#17394a','fill-opacity':.25,stroke:'#74a9c4','stroke-width':.8}));(L.paths||[]).filter(p=>p.enabled!==false).forEach(p=>{let modes=p.modes||[],stroke=modes.includes('forklift')?'#ff9f43':modes.includes('conveyor')?'#46d486':'#38a9e8';el('path',{d:pathD(p.points),fill:'none',stroke,'stroke-width':Math.max(2,Math.min(6,+p.width_ft||4)),'stroke-linecap':'round','stroke-linejoin':'round',opacity:.85})});(L.operational_zones||[]).filter(o=>o.enabled!==false).forEach(o=>{o.shape==='circle'?el('circle',{cx:o.x,cy:o.y,r:o.r||20,fill:'#243d54',stroke:'#b58cff','stroke-width':3}):el('rect',{x:o.x,y:o.y,width:o.w||40,height:o.h||30,rx:5,fill:'#243d54',stroke:'#b58cff','stroke-width':3});let tx=o.shape==='circle'?o.x:o.x+(o.w||40)/2,ty=o.shape==='circle'?o.y:o.y+(o.h||30)/2,t=el('text',{x:tx,y:ty,fill:'#fff','font-size':12,'font-weight':700,'text-anchor':'middle'});t.textContent=o.name||o.role||'Zone'});let g=L.travel_graph||{},fpp=+(L.canvas?.feet_per_px||1);(g.nodes||[]).forEach(n=>{let x=Number.isFinite(n.x_ft)?n.x_ft/fpp:n.x,y=Number.isFinite(n.y_ft)?n.y_ft/fpp:n.y;if(Number.isFinite(x)&&Number.isFinite(y))nodeMap.set(n.id||n.node_id,{x,y})});el('g',{id:'followingMapHighlight','pointer-events':'none'});drawFollowingMap();el('g',{id:'runtimeParking'});el('g',{id:'routes'});el('g',{id:'materials'});el('g',{id:'workers'});el('g',{id:'runtimeTrafficControls'});drawTrafficControls();}
 function materialEl(id){let v=materialEls.get(id);if(v)return v;let g=el('g',{'data-material-id':id},$('materials')),r=el('rect',{x:-6,y:-5,width:12,height:10,rx:2,fill:'#ffd166',stroke:'#fff','stroke-width':1.5},g),t=el('text',{x:9,y:4,fill:'#ffd166','font-size':10,'font-weight':700},g);t.textContent=id;v={g,r,t};materialEls.set(id,v);return v}
-function materialEventsAt(t){return (replay?.events||[]).filter(e=>e.material_id&&+e.time_min<=t+1e-9)}
-function materialStateAt(id,t){let evs=materialEventsAt(t).filter(e=>e.material_id===id),status='CREATED',stage='',pos=null,move=null,complete=false,carrierId=null;for(let e of evs){if(e.event==='MATERIAL_CREATED'){status='DROPPED';pos=nodeMap.get(e.location)||pos}else if(e.event==='MATERIAL_WAIT_FOR_TRANSPORT'){status='WAITING FOR '+String(e.mode||'TRANSPORT').toUpperCase();stage=e.stage_name||e.stage||stage;move=null}else if(e.event==='MATERIAL_ATTACH'){status='LOADED';carrierId=e.carrier_id||e.worker_id||carrierId;pos=nodeMap.get(e.location)||pos}else if(e.event==='MATERIAL_MOVE_BEGIN'){status='MOVING';stage=e.stage_name||e.stage||'';move=e;carrierId=e.carrier_id||carrierId}else if(e.event==='MATERIAL_MOVE_END'){status='ARRIVED';stage=e.stage_name||e.stage||stage;pos=nodeMap.get(e.location)||pos;move=null}else if(e.event==='MATERIAL_DETACH'){status='DROPPED';carrierId=null;pos=nodeMap.get(e.location)||pos;move=null}else if(e.event==='MATERIAL_STAGE_START'){status='PROCESSING';stage=e.stage_name||e.stage||stage;pos=nodeMap.get(e.location)||pos;move=null}else if(e.event==='MATERIAL_STAGE_COMPLETE'){status='READY';stage=e.stage_name||e.stage||stage;pos=nodeMap.get(e.location)||pos}else if(e.event==='MATERIAL_COMPLETE'){status='COMPLETE';pos=nodeMap.get(e.location)||pos;complete=true;move=null;carrierId=null}}if(move){if(move.carrier_id){let c=stateAt(move.carrier_id,t);if(c?.pos)pos=c.pos}else{let st=+move.start_min||+move.time_min||0,en=+move.estimated_end_min||st,route=(move.path_nodes||[]).map(n=>nodeMap.get(n)).filter(Boolean);if(route.length){let q=en>st?Math.max(0,Math.min(1,(t-st)/(en-st))):1,lens=[],total=0;for(let i=1;i<route.length;i++){let d=Math.hypot(route[i].x-route[i-1].x,route[i].y-route[i-1].y);lens.push(d);total+=d}if(total<=1e-9)pos=route[route.length-1];else{let target=q*total,acc=0;for(let i=0;i<lens.length;i++){let d=lens[i];if(target<=acc+d+1e-9){let u=d?Math.max(0,Math.min(1,(target-acc)/d)):1,a=route[i],b=route[i+1];pos={x:a.x+(b.x-a.x)*u,y:a.y+(b.y-a.y)*u};break}acc+=d}if(!pos)pos=route[route.length-1]}}}}return{id,status,stage,pos,complete,carrierId}}
-function renderMaterialsAt(t){if(!replay)return[];let ids=[...new Set((replay.events||[]).filter(e=>e.material_id&&+e.time_min<=t+1e-9).map(e=>e.material_id))],states=ids.map(id=>materialStateAt(id,t));states.forEach(m=>{let v=materialEl(m.id);v.g.style.display=m.complete?'none':'';if(m.pos)v.g.setAttribute('transform',`translate(${m.pos.x} ${m.pos.y})`);v.t.textContent=m.stage?`${m.stage}`:m.id;v.r.setAttribute('fill',m.status==='PROCESSING'?'#ff9f43':'#ffd166')});return states}
-function workerEl(id,i){let v=workerEls.get(id);if(v)return v;let g=el('g',{'data-worker-id':id,style:'cursor:pointer'},$('workers')),c=el('circle',{r:7,fill:'#00e4ff',stroke:'#fff','stroke-width':2},g),t=el('text',{x:9,y:-12,fill:'#fff','font-size':11,'font-weight':700},g),bin=el('text',{x:9,y:1,fill:'#7fffd4','font-size':10,'font-weight':800},g),task=el('text',{x:9,y:13,fill:'#fff38b','font-size':10,'font-weight':700},g);t.textContent=id||`FL${i+1}`;bin.textContent='';task.textContent='IDLE';g.onclick=()=>{selectedWorker=id;renderAt(playT)};v={g,c,t,bin,task};workerEls.set(id,v);return v}
-function eventsFor(id,t=Infinity){return (replay?.events||[]).filter(e=>e.worker_id===id && +e.time_min<=t+1e-9)}
-function activeTravelAt(id,t){
- const all=eventsFor(id,Infinity);let begin=null,beginIdx=-1;
- for(let i=0;i<all.length;i++){const e=all[i],tm=+e.time_min||0;if(tm>t+1e-9)break;if(e.event==='TRAVEL_BEGIN'){begin=e;beginIdx=i}else if(e.event==='TRAVEL_END'&&begin){begin=null;beginIdx=-1}}
- if(!begin)return null;
- const edges=[];let endEvent=null;
- for(let i=beginIdx+1;i<all.length;i++){const e=all[i];if(e.event==='TRAVEL_END'){endEvent=e;break}if(e.event==='EDGE_ENTER'){
-   const a=nodeMap.get(e.from_node),b=nodeMap.get(e.to_node);if(a&&b)edges.push({...e,a,b,st:+(e.start_min??e.time_min),en:+(e.end_min??e.time_min)});
- }}
- return {begin,edges,endEvent};
+function materialStateAt(id,t){let evs=materialStreams.get(id)||[],status='CREATED',stage='',pos=null,move=null,complete=false,carrierId=null;for(let e of evs){if(e.time_min>t+1e-9)break;if(e.event==='MATERIAL_CREATED'){status='DROPPED';pos=nodeMap.get(e.location)||pos}else if(e.event==='MATERIAL_WAIT_FOR_TRANSPORT'){status='WAITING FOR '+String(e.mode||'TRANSPORT').toUpperCase();stage=e.stage_name||e.stage||stage;move=null}else if(e.event==='MATERIAL_ATTACH'){status='LOADED';carrierId=e.carrier_id||e.worker_id||carrierId;pos=nodeMap.get(e.location)||pos}else if(e.event==='MATERIAL_MOVE_BEGIN'){status='MOVING';stage=e.stage_name||e.stage||'';move=e;carrierId=e.carrier_id||carrierId}else if(e.event==='MATERIAL_MOVE_END'){status='ARRIVED';stage=e.stage_name||e.stage||stage;pos=nodeMap.get(e.location)||pos;move=null}else if(e.event==='MATERIAL_DETACH'){status='DROPPED';carrierId=null;pos=nodeMap.get(e.location)||pos;move=null}else if(e.event==='MATERIAL_STAGE_START'){status='PROCESSING';stage=e.stage_name||e.stage||stage;pos=nodeMap.get(e.location)||pos;move=null}else if(e.event==='MATERIAL_STAGE_COMPLETE'){status='READY';stage=e.stage_name||e.stage||stage;pos=nodeMap.get(e.location)||pos}else if(e.event==='MATERIAL_COMPLETE'){status='COMPLETE';pos=nodeMap.get(e.location)||pos;complete=true;move=null;carrierId=null}}if(move){if(move.carrier_id){let c=stateAt(move.carrier_id,t);if(c?.pos)pos=c.pos}else{let st=+move.start_min||+move.time_min||0,en=+move.estimated_end_min||st,route=(move.path_nodes||[]).map(n=>nodeMap.get(n)).filter(Boolean);if(route.length){let q=en>st?Math.max(0,Math.min(1,(t-st)/(en-st))):1,lens=[],total=0;for(let i=1;i<route.length;i++){let d=Math.hypot(route[i].x-route[i-1].x,route[i].y-route[i-1].y);lens.push(d);total+=d}if(total<=1e-9)pos=route[route.length-1];else{let target=q*total,acc=0;for(let i=0;i<lens.length;i++){let d=lens[i];if(target<=acc+d+1e-9){let u=d?Math.max(0,Math.min(1,(target-acc)/d)):1,a=route[i],b=route[i+1];pos={x:a.x+(b.x-a.x)*u,y:a.y+(b.y-a.y)*u};break}acc+=d}if(!pos)pos=route[route.length-1]}}}}return{id,status,stage,pos,complete,carrierId}}
+function renderMaterialsAt(t){if(!replay)return[];let states=[...materialStreams].filter(([,events])=>events[0].time_min<=t+1e-9).map(([id])=>materialStateAt(id,t));states.forEach(m=>{let v=materialEl(m.id);v.g.style.display=m.complete?'none':'';if(m.pos)v.g.setAttribute('transform',`translate(${m.pos.x} ${m.pos.y})`);v.t.textContent=m.stage?`${m.stage}`:m.id;v.r.setAttribute('fill',m.status==='PROCESSING'?'#ff9f43':'#ffd166')});return states}
+function workerEl(id){
+  let visual=workerEls.get(id);
+  if(visual)return visual;
+  const g=el('g',{'data-worker-id':id,role:'button',tabindex:0,'aria-label':id,style:'cursor:pointer'},$('workers'));
+  const c=el('circle',{r:7,fill:'#00e4ff',stroke:'#fff','stroke-width':2},g);
+  const heading=el('path',{d:'M 3 -3 L 9 0 L 3 3',fill:'none',stroke:'#fff','stroke-width':2,'pointer-events':'none'},g);
+  const label=el('g',{'data-resource-label':'','pointer-events':'none'},g);
+  const row=(y,color)=>el('text',{x:11,y,fill:color,'font-size':10,'font-weight':700,
+    stroke:'#071923','stroke-width':2.5,'paint-order':'stroke'},label);
+  visual={g,c,heading,label,t:row(-8,'#fff'),status:row(4,'#fff38b'),destination:row(16,'#7fffd4'),task:row(28,'#fff'),
+    labelKey:null,critical:null,nextLabel:0};
+  g.onclick=()=>{selectedWorker=id;renderAt(playT)};
+  g.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();g.onclick()}};
+  workerEls.set(id,visual);
+  resourceStats.created++;
+  return visual;
 }
-function travelPosition(tr,t){
- if(!tr)return null;
- const nodes=(tr.begin.path_nodes||[]).map(n=>nodeMap.get(n)).filter(Boolean);
- if(!nodes.length)return null;
- const edges=(tr.edges||[]).slice().sort((a,b)=>a.st-b.st);
- // Position is driven only by actual DES edge occupancy.  This prevents a worker
- // that is WAITING FOR AISLE from visually advancing through a future locked edge.
- for(const e of edges){
-   if(t+1e-9>=e.st && t<=e.en+1e-9){
-     const dur=Math.max(1e-9,e.en-e.st),q=Math.max(0,Math.min(1,(t-e.st)/dur));
-     return {x:e.a.x+(e.b.x-e.a.x)*q,y:e.a.y+(e.b.y-e.a.y)*q,progress:q,edge:e.edge_id||null};
-   }
+function validPoint(p){return p&&Number.isFinite(p.x)&&Number.isFinite(p.y)}
+function travelPosition(leg,time){
+  if(!leg)return null;
+  // The edge grant is authoritative. Outside its timestamps, hold an endpoint.
+  let q=leg.end>leg.start?Math.max(0,Math.min(1,(time-leg.start)/(leg.end-leg.start))):1;
+  if(leg.motion){
+    const {distance_ft:d,accel,decel,peak}=leg.motion,t=Math.max(0,(time-leg.start)*60);
+    const up=peak/accel,down=peak/decel,cruise=Math.max(0,(d-peak*(up+down)/2)/peak);
+    const remaining=Math.max(0,up+cruise+down-t);
+    q=Math.max(0,Math.min(1,(t<up?accel*t*t/2:t<up+cruise?peak*(t-up/2):d-decel*remaining*remaining/2)/d));
+  }
+  const turn=Math.min(1,q*8);
+  return {x:leg.a.x+(leg.b.x-leg.a.x)*q,y:leg.a.y+(leg.b.y-leg.a.y)*q,
+    heading:leg.priorHeading+leg.turn*turn,edge:leg.id};
+}
+function newResourceStats(){
+  return {packets:0,samples:0,staleSamples:0,created:0,invalid:0,outOfOrder:0,discontinuities:0,labelUpdates:0,
+    frames:0,frameMs:0,pollMs:null,lastPacket:performance.now(),recent:[]};
+}
+function resourceEvent(kind,id,details={}){
+  resourceStats.recent.push({kind,id,time_min:playT,...details});
+  if(resourceStats.recent.length>40)resourceStats.recent.shift();
+}
+function receiveWorkers(snapshot,time,initial=false){
+  const rows=snapshot?.workers||[],seen=new Set();
+  for(const row of rows){
+    const id=row.worker_id;
+    if(!id||seen.has(id))continue;
+    seen.add(id);
+    const scale=Number(pkg?.layout?.canvas?.feet_per_px)||1;
+    const position=validPoint(row.position)?{x:row.position.x/scale,y:row.position.y/scale}:null;
+    const existing=resourceRoster.get(id);
+    if(!position){resourceStats.invalid++;resourceEvent('invalid snapshot position',id)}
+    if(!existing){
+      resourceRoster.set(id,{anchor:position||nodeMap.get(row.location),time,lastValidPacket:position?performance.now():null,stale:!position});
+      replay.workers.push(id);
+      if(!initial)resourceEvent('new runtime resource',id);
+    }else{
+      existing.stale=!position;
+      if(position)existing.lastValidPacket=performance.now();
+      if(!existing.anchor&&position){existing.anchor=position;existing.time=time}
+    }
+  }
+  for(const [id,record] of resourceRoster){
+    if(!seen.has(id)){record.stale=true;resourceEvent('missing snapshot resource',id)}
+  }
+  resourceStats.lastPacket=performance.now();
+}
+function initialWorkerState(id){
+  return {id,index:0,time:-Infinity,task:null,status:'IDLE',destination:null,operationalDestination:null,orderIds:[],distance:0,
+    route:[],pickBin:'',material:'',routeCheck:null,waitingNode:'',trafficWait:null,
+    anchor:null,leg:null,heading:0,invalid:false};
+}
+function stateAt(id,t){
+ const record=resourceRoster.get(id),events=workerStreams.get(id)||[];
+ let state=workerStates.get(id);
+ if(!state||t<state.time-1e-9){state=initialWorkerState(id);workerStates.set(id,state)}
+ let {index,task,status,destination,operationalDestination,orderIds,distance,route,pickBin,material,routeCheck,waitingNode,trafficWait,
+      anchor,leg,heading,invalid}=state;
+ if(!anchor&&!leg&&record&&t>=record.time-1e-9)anchor=record.anchor;
+ for(;index<events.length&&events[index].time_min<=t+1e-9;index++){
+  const e=events[index];
+  let typ=e.event;if(typ==='ORCHESTRATOR_JOB_ASSIGNED'||typ==='TASK_ASSIGNED'){task=e.task_id;orderIds=e.order_ids||orderIds;status='ASSIGNED'}else if(typ==='RESOURCE_EXECUTION_STATE'){if(e.task_id)task=e.task_id;status=String(e.execution_state||status).replaceAll('_',' ')}else if(typ==='ORCHESTRATOR_JOB_FAILED'){status='JOB FAILED';operationalDestination=null}else if(typ==='TRANSPORT_ASSIGNED'){task=e.material_id||task;status='TO LOAD';destination=e.pickup_location||destination}else if(typ==='MATERIAL_ATTACH'){task=e.material_id||task;status='CARRYING LOAD'}else if(typ==='MATERIAL_DETACH'){status='UNLOADING'}else if(typ==='TRANSPORT_RELEASED'){task=null;status='IDLE';destination=null;operationalDestination=null;pickBin='';material=''}else if(typ==='TRAVEL_BEGIN'){status='TRAVELING';destination=e.to_location;operationalDestination=e.operational_destination||(e.target_bin?{destination_type:'PICK_BIN',destination_label:'BIN '+e.target_bin}:null);pickBin=e.target_bin||'';route=(e.path_nodes||[]).map(n=>nodeMap.get(n)).filter(Boolean);if(!anchor&&!leg)anchor=route[0]||null;if(e.target_bin)pickBin=e.target_bin;if(e.target_material)material=e.target_material}else if(typ==='EDGE_ENTER'){
+    status='TRAVELING';
+    const a=e.motion?{x:e.motion.from.x/(pkg?.layout?.canvas?.feet_per_px||1),y:e.motion.from.y/(pkg?.layout?.canvas?.feet_per_px||1)}:nodeMap.get(e.from_node),b=e.motion?{x:e.motion.to.x/(pkg?.layout?.canvas?.feet_per_px||1),y:e.motion.to.y/(pkg?.layout?.canvas?.feet_per_px||1)}:nodeMap.get(e.to_node);
+    const start=e.start_min??e.time_min,end=e.end_min;
+    if(validPoint(a)&&validPoint(b)&&Number.isFinite(start)&&Number.isFinite(end)&&end>=start){
+      const previous=leg?.b||anchor;
+      if(previous&&Math.hypot(a.x-previous.x,a.y-previous.y)>.1){
+        resourceStats.discontinuities++;resourceEvent('disconnected edge',id,{edge:e.edge_id});
+        anchor=previous;leg=null;invalid=true;
+      }else{
+        const angle=e.orientation_deg??(a.x===b.x&&a.y===b.y?heading:Math.atan2(b.y-a.y,b.x-a.x)*180/Math.PI);
+        const turn=((angle-heading+540)%360)-180;
+        leg={a,b,start,end,motion:e.motion,id:e.edge_id,toNode:e.to_node,priorHeading:heading,turn};
+        heading=(heading+turn+360)%360;invalid=false;
+      }
+    }else{
+      anchor=leg&&travelPosition(leg,e.time_min)||anchor;
+      leg=null;invalid=true;
+      resourceStats.invalid++;resourceEvent('invalid edge coordinates or timing',id,{edge:e.edge_id});
+    }
+  }else if(typ==='EDGE_EXIT'){
+    const arrived=nodeMap.get(e.to_node);
+    if(validPoint(arrived)){anchor=arrived;invalid=false}
+    else if(leg){anchor=leg.b}
+    leg=null;
+  }else if(typ==='CONTROL_AISLE_REQUEST')status='WAITING FOR AISLE';else if(typ==='AISLE_WAIT_BEGIN'){status='WAITING FOR AISLE';waitingNode=e.entry_node||waitingNode}else if(typ==='AISLE_GRANTED'){status='TRAVELING';waitingNode=''}else if(typ==='TRAFFIC_CONTROL_STOP_BEGIN'){status='STOPPED AT TRAFFIC CONTROL';waitingNode=e.node_id||waitingNode}else if(typ==='TRAFFIC_CONTROL_STOP_COMPLETE'){status='TRAVELING';waitingNode=''}else if(typ==='HEADWAY_CLEARANCE_BEGIN'){status='CLEARING HEADWAY'}else if(typ==='HEADWAY_CLEARANCE_COMPLETE'){status='TRAVELING'}else if(typ==='SEGMENT_WAIT_BEGIN'){status='WAITING FOR TRAFFIC';waitingNode=e.wait_node||waitingNode;trafficWait={type:'SEGMENT',resource:e.segment_id||'',edge:e.edge_id||'',node:e.wait_node||'',owner:e.current_owner||'',queuePosition:e.queue_position||'',since:+e.time_min||0}}else if(typ==='SEGMENT_GRANTED'){status='TRAVELING';waitingNode='';trafficWait=null}else if(typ==='JUNCTION_WAIT_BEGIN'){status='WAITING FOR TRAFFIC';waitingNode=e.wait_node||waitingNode;trafficWait={type:'JUNCTION',resource:e.node_id?('JUNCTION::'+e.node_id):'',edge:e.edge_id||'',node:e.wait_node||'',owner:e.current_owner||'',queuePosition:e.queue_position||'',since:+e.time_min||0}}else if(typ==='JUNCTION_GRANTED'){status='TRAVELING';waitingNode='';trafficWait=null}else if(typ==='CONTROL_AISLE_ENTER'){status='TRAVELING';waitingNode=''}else if(typ==='BIN_ROUTE_VALIDATED'){routeCheck={status:'PASS',authoritative:e.authoritative_access_node_id||'',expected:e.expected_executable_access_node_id||'',actual:e.actual_route_destination||'',aisle:e.physical_aisle_id||'',reason:''};if(e.source_bin)pickBin=e.source_bin}else if(typ==='BIN_ROUTE_MISMATCH'){routeCheck={status:'FAIL',authoritative:e.authoritative_access_node_id||'',expected:e.expected_executable_access_node_id||'',actual:e.actual_route_destination||'',aisle:e.physical_aisle_id||'',reason:e.reason||''};status='BIN ROUTE MISMATCH';if(e.source_bin)pickBin=e.source_bin}else if(typ==='PICK_START'){status='PICKING';if(e.source_bin)pickBin=e.source_bin;if(e.material)material=e.material}else if(typ==='PICK_COMPLETE'){if(e.source_bin)pickBin=e.source_bin}else if(typ==='DROP_START'){status='DROPPING';pickBin=''}else if(typ==='DROP_COMPLETE'){status='ASSIGNED';pickBin=''}else if(typ==='ORCHESTRATOR_JOB_COMPLETE'||typ==='TASK_COMPLETE'){task=null;status='IDLE';destination=null;operationalDestination=null;orderIds=[];pickBin='';material=''}if(typ==='TRAVEL_END'){distance+=+(e.distance_ft||0);route=[]}
+  if(typ==='SEGMENT_WAIT_BEGIN'||typ==='JUNCTION_WAIT_BEGIN')Object.assign(trafficWait,{rule:e.blocking_rule,separation:e.minimum_separation_ft,length:e.segment_length_ft,leader:e.leader_motion,occupancy:e.occupancy,profile:e.physical_profile,required:e.required_clearance_ft,front:e.follower_front_ft});
+  const timedWait={
+    AISLE_WAIT_BEGIN:['AISLE','Waiting for '+(e.aisle_name||'the picking aisle')+' to clear'+(e.holding_path?' at '+e.holding_path:''),e.control_group],
+    HEADWAY_CLEARANCE_BEGIN:['HEADWAY','Post-traversal segment clearance',e.segment_id],
+    TRAFFIC_CONTROL_STOP_BEGIN:['STOP','Mandatory stop dwell',e.control_point_id],
+    EDGE_WAIT_BEGIN:['EDGE',e.blocking_rule,e.resource],NODE_WAIT_BEGIN:['NODE',e.blocking_rule,e.resource]
+  }[typ];
+  if(typ==='FOLLOWING_HOLD')trafficWait={type:'FOLLOWING',rule:e.reason,resource:e.corridor_id,owner:e.leader_id||e.current_owner,since:e.time_min};
+  if(typ==='FOLLOWING_AUTHORITY')state.followingAuthority=e;
+  if(typ==='FOLLOWING_EXIT')state.followingAuthority=null;
+  if(timedWait)trafficWait={type:timedWait[0],rule:timedWait[1],resource:timedWait[2],owner:e.current_owner||e.current_owners?.join(', ')||(['STOP','HEADWAY'].includes(timedWait[0])?id:''),since:e.time_min,separation:e.minimum_separation_ft,node:e.wait_node||e.entry_node||e.node_id,edge:e.entry_edge};
+  if(['AISLE_GRANTED','HEADWAY_CLEARANCE_COMPLETE','TRAFFIC_CONTROL_STOP_COMPLETE','EDGE_ENTER','INTERSECTION_WAIT'].includes(typ))trafficWait=null;
+  if(typ==='PARKING_INITIALIZED'||typ==='PARKING_RETURN_COMPLETE'){
+    anchor=nodeMap.get(e.node_id)||anchor;leg=null;heading=Number(e.orientation_deg)||0;
+    operationalDestination=e.operational_destination;waitingNode='';trafficWait=null;
+  }
+  if(typ==='JUNCTION_WAIT_BEGIN'&&(e.parking_id||e.parking_approach_id)){
+    trafficWait={...trafficWait,type:'PARKING',resource:e.parking_id||e.parking_approach_id};
+  }
+  if(e.resource_status){state.desStatus=e.resource_status;status=e.resource_status;task=e.resource_job??null}
  }
- // During any wait gap, hold at the last physically exited node.
- let last=null;
- for(const e of edges){if(e.en<=t+1e-9)last=e;else break}
- if(last)return {...last.b,progress:1,edge:null};
- // A route may have been selected before its first edge grant; remain at origin.
- return {...nodes[0],progress:0,edge:null};
+ const held=waitingNode?nodeMap.get(waitingNode):null;
+ const pos=held?{...held,heading,edge:null}:leg?travelPosition(leg,t):anchor?{...anchor,heading,edge:null}:null;
+ const stale=Boolean(record?.stale||invalid||!pos||(playbackError||
+   (playing&&t>=bufferedUntil-1e-6&&performance.now()-resourceStats.lastPacket>3000)));
+ Object.assign(state,{index,time:t,task,status,destination,operationalDestination,orderIds,distance,route,pickBin,material,routeCheck,
+   waitingNode,trafficWait,anchor,leg,heading,invalid,pos,edge:pos?.edge||null,stale});
+ return state;
 }
-function fallbackBinFor(task,destination){if(!task||!destination||!replay?.scenario)return '';let orders=(replay.scenario.demand?.real_orders||[]),oid=String(task).replace(/^T-/,'');let o=orders.find(x=>String(x.id||'')===oid);if(!o)return '';let stops=o.stops||[],rows=o.attributes?.wm_rows||[];for(let i=0;i<stops.length;i++){if(String(stops[i])===String(destination)){let r=rows[i]||{};let b=String(r.source_bin||r.source_spatial_bin||'').trim();if(b)return b}}let cat=replay.scenario.task_generation?.bin_catalog||[];let b=cat.find(x=>String(x.access_node||'')===String(destination));return String(b?.bin_name||b?.generated_name||'').trim()}
-function stateAt(id,t){let evs=eventsFor(id,t),task=null,status='IDLE',destination=null,orderIds=[],distance=0,route=[],pickBin='',material='',routeCheck=null,waitingNode='',trafficWait=null;for(let e of evs){let typ=e.event;if(typ==='ORCHESTRATOR_JOB_ASSIGNED'||typ==='TASK_ASSIGNED'){task=e.task_id;orderIds=e.order_ids||orderIds;status='ASSIGNED'}else if(typ==='RESOURCE_EXECUTION_STATE'){if(e.task_id)task=e.task_id;status=String(e.execution_state||status).replaceAll('_',' ')}else if(typ==='ORCHESTRATOR_JOB_FAILED'){status='JOB FAILED'}else if(typ==='TRANSPORT_ASSIGNED'){task=e.material_id||task;status='TO LOAD';destination=e.pickup_location||destination}else if(typ==='MATERIAL_ATTACH'){task=e.material_id||task;status='CARRYING LOAD'}else if(typ==='MATERIAL_DETACH'){status='UNLOADING'}else if(typ==='TRANSPORT_RELEASED'){task=null;status='IDLE';destination=null;pickBin='';material=''}else if(typ==='TRAVEL_BEGIN'){status='TRAVELING';destination=e.to_location;route=(e.path_nodes||[]).map(n=>nodeMap.get(n)).filter(Boolean);if(e.target_bin)pickBin=e.target_bin;if(e.target_material)material=e.target_material}else if(typ==='EDGE_ENTER')status='TRAVELING';else if(typ==='CONTROL_AISLE_REQUEST')status='WAITING FOR AISLE';else if(typ==='AISLE_WAIT_BEGIN'){status='WAITING FOR AISLE';waitingNode=e.entry_node||waitingNode}else if(typ==='AISLE_GRANTED'){status='TRAVELING';waitingNode=''}else if(typ==='TRAFFIC_CONTROL_STOP_BEGIN'){status='STOPPED AT TRAFFIC CONTROL';waitingNode=e.node_id||waitingNode}else if(typ==='TRAFFIC_CONTROL_STOP_COMPLETE'){status='TRAVELING';waitingNode=''}else if(typ==='HEADWAY_CLEARANCE_BEGIN'){status='CLEARING HEADWAY'}else if(typ==='HEADWAY_CLEARANCE_COMPLETE'){status='TRAVELING'}else if(typ==='SEGMENT_WAIT_BEGIN'){status='WAITING FOR TRAFFIC';waitingNode=e.wait_node||waitingNode;trafficWait={type:'SEGMENT',resource:e.segment_id||'',edge:e.edge_id||'',node:e.wait_node||'',owner:e.current_owner||'',queuePosition:e.queue_position||'',since:+e.time_min||0}}else if(typ==='SEGMENT_GRANTED'){status='TRAVELING';waitingNode='';trafficWait=null}else if(typ==='JUNCTION_WAIT_BEGIN'){status='WAITING FOR TRAFFIC';waitingNode=e.wait_node||waitingNode;trafficWait={type:'JUNCTION',resource:e.node_id?('JUNCTION::'+e.node_id):'',edge:e.edge_id||'',node:e.wait_node||'',owner:e.current_owner||'',queuePosition:e.queue_position||'',since:+e.time_min||0}}else if(typ==='JUNCTION_GRANTED'){status='TRAVELING';waitingNode='';trafficWait=null}else if(typ==='CONTROL_AISLE_ENTER'){status='TRAVELING';waitingNode=''}else if(typ==='BIN_ROUTE_VALIDATED'){routeCheck={status:'PASS',authoritative:e.authoritative_access_node_id||'',expected:e.expected_executable_access_node_id||'',actual:e.actual_route_destination||'',aisle:e.physical_aisle_id||'',reason:''};if(e.source_bin)pickBin=e.source_bin}else if(typ==='BIN_ROUTE_MISMATCH'){routeCheck={status:'FAIL',authoritative:e.authoritative_access_node_id||'',expected:e.expected_executable_access_node_id||'',actual:e.actual_route_destination||'',aisle:e.physical_aisle_id||'',reason:e.reason||''};status='BIN ROUTE MISMATCH';if(e.source_bin)pickBin=e.source_bin}else if(typ==='PICK_START'){status='PICKING';if(e.source_bin)pickBin=e.source_bin;if(e.material)material=e.material}else if(typ==='PICK_COMPLETE'){if(e.source_bin)pickBin=e.source_bin}else if(typ==='DROP_START'){status='DROPPING';pickBin=''}else if(typ==='DROP_COMPLETE'){status='ASSIGNED';pickBin=''}else if(typ==='ORCHESTRATOR_JOB_COMPLETE'||typ==='TASK_COMPLETE'){task=null;status='IDLE';destination=null;orderIds=[];pickBin='';material=''}if(typ==='TRAVEL_END')distance+=+(e.distance_ft||0)}let tr=activeTravelAt(id,t),tp=travelPosition(tr,t),pos=tp,edge=tp?.edge||null;if(waitingNode&&nodeMap.get(waitingNode)){pos={...nodeMap.get(waitingNode),progress:0,edge:null}}if(!pos){for(let i=evs.length-1;i>=0;i--){let e=evs[i];if(e.event==='EDGE_EXIT'){let p=nodeMap.get(e.to_node);if(p){pos={...p,progress:1};break}}}}if(!pos&&route.length)pos={...route[0],progress:0};if(!pickBin&&task&&destination)pickBin=fallbackBinFor(task,destination);return {id,task,status,destination,orderIds,edge,pos,distance,route,pickBin,material,routeCheck,waitingNode,trafficWait,positionResolved:!!pos}}
 function stableWorkerPose(w,t){
- let ps=workerPoseState.get(w.id);
- if(!ps||t<ps.time-1e-9){ps={time:t,x:null,y:null,hold:false,holdNode:'',edgeKey:''};workerPoseState.set(w.id,ps)}
- const desired=w.pos;
- const wait=w.status==='WAITING FOR AISLE';
- // Aisle waits are latched. Once the forklift reaches the mouth it cannot be
- // moved by later buffered travel events until AISLE_GRANTED clears the wait.
- if(wait&&desired){
-   const holdNode=w.waitingNode||ps.holdNode||'';
-   if(!ps.hold||holdNode!==ps.holdNode||ps.x==null){ps.x=desired.x;ps.y=desired.y;ps.holdNode=holdNode}
-   ps.hold=true;ps.time=t;return {x:ps.x,y:ps.y,progress:0,edge:null};
- }
- if(ps.hold&&!wait){ps.hold=false;ps.holdNode=''}
- if(desired){
-   // The animation loop is the sole pose writer. Reject stale reconstruction,
-   // same-timestamp rewrites, backwards progress on the same edge, and tiny
-   // sub-pixel oscillation caused by event-buffer refreshes.
-   const nextEdge=desired.edge||'',nextProgress=desired.progress??0;
-   const sameTimestamp=t<=ps.time+1e-9;
-   const backwardsSameEdge=!!nextEdge&&nextEdge===ps.edgeKey&&nextProgress+1e-6<(ps.progress??0);
-   if(ps.x==null||ps.y==null){ps.x=desired.x;ps.y=desired.y;ps.progress=nextProgress;ps.edgeKey=nextEdge}
-   else if(!sameTimestamp&&!backwardsSameEdge){
-     const d=Math.hypot(desired.x-ps.x,desired.y-ps.y);
-     if(d>=0.05){ps.x=desired.x;ps.y=desired.y}
-     ps.progress=nextProgress;ps.edgeKey=nextEdge;
-   }
- }
- ps.time=Math.max(ps.time,t);
- return ps.x==null?null:{x:ps.x,y:ps.y,progress:ps.progress??0,edge:ps.edgeKey||null};
+  const previous=workerPoseState.get(w.id);
+  if(previous&&t<previous.time-1e-9)return previous;
+  if(!validPoint(w.pos))return previous||null;
+  const pose={...w.pos,time:t};
+  workerPoseState.set(w.id,pose);
+  return pose;
+}
+function shortWorkerId(id){return id.replace(/^FORKLIFT-/,'FL-').replace(/^PICKER-/,'PK-')}
+function highLevelStatus(status){
+  if(/FAIL|MISMATCH/.test(status))return 'FAILED';
+  if(status==='STOPPED AT TRAFFIC CONTROL')return 'STOPPED';
+  if(/WAIT|CLEARING/.test(status))return 'WAITING';
+  if(/TRAVEL|LOAD|RETURNING/.test(status))return 'MOVING';
+  if(/PICK|DROPPING/.test(status))return 'SERVICE';
+  return status==='IDLE'||status==='PARKED'?'IDLE':'ASSIGNED';
+}
+function setWorkerAttribute(node,name,value){
+  if(node.getAttribute(name)!==String(value))node.setAttribute(name,value);
 }
 function applyWorkerVisual(v,w,pose){
- // SINGLE WRITER for forklift SVG position. No other playback code may write
- // the worker group's transform.
- if(pose){const tx=`translate(${pose.x.toFixed(3)} ${pose.y.toFixed(3)})`;if(v.g.getAttribute('transform')!==tx)v.g.setAttribute('transform',tx)}
- v.c.setAttribute('r',selectedWorker===w.id?10:7);
- v.c.setAttribute('stroke',selectedWorker===w.id?'#fff38b':'#fff');
- v.c.setAttribute('fill',w.status==='WAITING FOR AISLE'?'#ffb347':'#00e4ff');
- v.bin.textContent=w.pickBin?`${w.status==='PICKING'?'BIN':'→ BIN'} ${w.pickBin}`:'';
- v.task.textContent=w.trafficWait?`${w.task||''} · WAIT ${w.trafficWait.type} · OWNER ${w.trafficWait.owner||'UNKNOWN'}`:(w.task?`${w.task} · ${w.status}`:(w.status&&w.status!=='IDLE'?w.status:'IDLE'));
+  // SINGLE WRITER for forklift SVG position.
+  if(pose){
+    const transform=`translate(${pose.x.toFixed(3)} ${pose.y.toFixed(3)})`;
+    if(v.g.getAttribute('transform')!==transform)v.g.setAttribute('transform',transform);
+    setWorkerAttribute(v.heading,'transform',`rotate(${(pose.heading||0).toFixed(1)})`);
+  }
+  setWorkerAttribute(v.g,'visibility',pose?'visible':'hidden');
+  setWorkerAttribute(v.g,'data-stale',w.stale?'true':'false');
+  setWorkerAttribute(v.c,'stroke-dasharray',w.stale?'2 2':'none');
+  const selected=selectedWorker===w.id;
+  setWorkerAttribute(v.c,'r',selected?10:7);
+  setWorkerAttribute(v.c,'stroke',selected?'#fff38b':'#fff');
+  const status=highLevelStatus(w.status);
+  const destinationLabel=w.operationalDestination?.destination_label||'—';
+  const mode=workerLabelMode, labelStatus=w.status;
+  const values=[mode==='Detailed'?w.id:shortWorkerId(w.id),
+    mode==='Minimal'?'':labelStatus,
+    mode==='Minimal'?'':destinationLabel,
+    mode==='Detailed'&&w.task?'Job '+w.task:''];
+  const key=JSON.stringify(values);
+  if(key!==v.labelKey){
+    [v.t,v.status,v.destination,v.task].forEach((node,i)=>{if(node.textContent!==values[i])node.textContent=values[i]});
+    v.labelKey=key;resourceStats.labelUpdates++;
+  }
+  const colors={FAILED:'#ff6779',STOPPED:'#ff8d59',WAITING:'#ffcf62',MOVING:'#00e4ff',SERVICE:'#8afbba',IDLE:'#8caeba'};
+  setWorkerAttribute(v.c,'fill',colors[status]||'#00e4ff');
 }
-function renderWorkersAt(t){if(!replay)return [];let states=(replay.workers||[]).map(id=>stateAt(id,t)),rg=$('routes');rg.innerHTML='';states.forEach((w,i)=>{let v=workerEl(w.id,i),pose=stableWorkerPose(w,t);w.renderPos=pose;applyWorkerVisual(v,w,pose);if(w.route.length>1&&(!selectedWorker||selectedWorker===w.id))el('polyline',{points:w.route.map(p=>`${p.x},${p.y}`).join(' '),fill:'none',stroke:'#00d9ff','stroke-width':2,'stroke-dasharray':'4 3',opacity:.55},rg)});return states}
+const reservationGrants=new Map();
+let resourcePanelKey='';
+function syncResourcePanel(states){
+ const selected=states.find(w=>w.id===selectedWorker),wait=selected?.trafficWait;
+ let blocker=wait?.owner;
+ if(wait && ['SEGMENT','JUNCTION','AISLE'].includes(wait.type)){
+   const grants=reservationGrants.get(wait.resource)||[];
+   for(let i=grants.length-1;i>=0;i--){
+     const grant=grants[i];
+     if(grant.time_min<wait.since)break;
+     if(grant.time_min<=selected.time){blocker=grant.worker_id;break}
+   }
+ }
+ const elapsed=wait?Math.max(0,Math.floor((selected.time-wait.since)*60)):null;
+ let centerDistance=null;
+ if(wait?.type==='SEGMENT'){
+   const owner=states.find(w=>w.id===blocker);
+   if(owner?.leg && owner.leg.id===wait.edge && owner.leg.toNode!==wait.node && wait.length>0){
+     const duration=owner.leg.end-owner.leg.start;
+     if(duration>0)centerDistance=wait.length*Math.min(1,Math.max(0,(selected.time-owner.leg.start)/duration));
+   }
+ }
+ const rear=wait?.leader && wait.leader.owner===blocker ? wait.leader.rear_ft : null;
+ const footprint=centerDistance!=null&&Number.isFinite(wait?.front)&&Number.isFinite(rear)?centerDistance-wait.front-rear:null;
+ const key=JSON.stringify([selectedWorker,elapsed,blocker,centerDistance?.toFixed(1),states.map(w=>[w.id,w.status,w.task,w.operationalDestination,w.trafficWait,w.stale,w.edge,w.material,w.routeCheck,Math.round(w.distance),w.followingAuthority])]);
+ if(key===resourcePanelKey)return;
+ resourcePanelKey=key;
+ $('resources').innerHTML=states.map(w=>`<div class="resource ${selectedWorker===w.id?'selected':''}" data-worker="${safe(w.id)}" data-status="${safe(w.status)}" role="button"><b>${safe(w.id)}</b><span>${safe(w.status)}${w.task?` · ${safe(w.task)}`:''}${w.operationalDestination?' · '+safe(w.operationalDestination.destination_label):''}${w.trafficWait?`<small style="display:block;color:#ffcc66">${safe(w.trafficWait.type)} ${safe(w.trafficWait.resource)} · owner ${safe(w.trafficWait.owner||'UNKNOWN')}</small>`:''}</span><span>${Math.round(w.distance)} ft</span></div>`).join('');
+ document.querySelectorAll('[data-worker]').forEach(n=>n.onclick=()=>{selectedWorker=n.dataset.worker;renderAt(playT)});
+ const sw=states.find(w=>w.id===selectedWorker);
+ $('inspector').innerHTML=sw?`<strong>${safe(sw.id)}</strong><br>Activity: <strong>${safe(sw.status)}</strong>${sw.stale?'<br><b>Position telemetry stale</b>':''}<br>Task: ${safe(sw.task)}<br>Order(s): ${safe(sw.orderIds.join(', '))}<br>Pick bin: <strong>${safe(sw.pickBin||'—')}</strong>${sw.material?`<br>Material: ${safe(sw.material)}`:''}<br>Destination: ${safe(sw.operationalDestination?.destination_label||'—')}${sw.operationalDestination?.destination_type?` (${safe(sw.operationalDestination.destination_type)})`:''}${sw.waitingNode||sw.leg?.toNode?`<br>Navigation node: ${safe(sw.waitingNode||sw.leg.toNode)}`:''}${sw.trafficWait?`<br><b style="color:#ffcc66">Traffic Wait</b><br>Waiting for: <strong>${safe(sw.trafficWait.type)} ${safe(sw.trafficWait.resource)}</strong><br>Owned by: <strong>${safe(blocker||'unavailable')}</strong><br>Wait node: ${safe(sw.trafficWait.node||'—')}<br>Requested edge: ${safe(sw.trafficWait.edge||'—')}<br>Queue position: ${safe(sw.trafficWait.queuePosition||'—')}<br>Rule: ${safe(wait.rule||wait.type)}<br>Wait duration: ${elapsed} s<br>Policy separation: ${safe(wait.separation??pkg?.layout?.traffic_policies?.minimum_separation_m*3.28084)} ft<br>Same-segment center distance: ${centerDistance==null?"unavailable":centerDistance.toFixed(1)+" ft"}<br>Footprint clearance: ${footprint==null?'unavailable':footprint.toFixed(1)+' ft'}${wait.occupancy?`<br>Authored occupancy: ${safe(wait.occupancy.authored)}<br>Compiled occupancy: ${safe(wait.occupancy.compiled)}<br>Enforced occupancy: ${safe(wait.occupancy.enforced)}<br>Required following clearance: ${wait.required==null?'unavailable':wait.required.toFixed(1)+' ft'}`:''}${wait.profile?.id?`<br>Physical profile: ${safe(wait.profile.name)} (${safe(wait.profile.id)})<br>Length × width: ${safe(wait.profile.length_ft??'unspecified')} × ${safe(wait.profile.width_ft??'unspecified')} ft<br>Reference point: ${safe(wait.profile.reference_point)}<br>Missing parameters: ${safe(wait.profile.missing.join(', ')||'none')}`:''}${wait.occupancy?.errors?.length||wait.profile?.errors?.length?`<br>Validation: ${safe([...(wait.occupancy?.errors||[]),...(wait.profile?.errors||[])].join('. '))}`:''}`:''}${sw.routeCheck?`<br><b>Bin → Route Mapping</b><br>Authoritative access: ${safe(sw.routeCheck.authoritative||'—')}<br>Expected executable access: ${safe(sw.routeCheck.expected||'—')}<br>Actual route destination: ${safe(sw.routeCheck.actual||'—')}<br>Physical aisle: ${safe(sw.routeCheck.aisle||'—')}<br>Mapping check: <strong style="color:${sw.routeCheck.status==='PASS'?'#31d07c':'#ff6375'}">${safe(sw.routeCheck.status)}</strong>${sw.routeCheck.reason?`<br>Reason: ${safe(sw.routeCheck.reason)}`:''}`:''}${sw.followingAuthority?`<br>Following corridor: ${safe(sw.followingAuthority.corridor_id)}<br>Occupancy: ${safe(sw.followingAuthority.authored)} → ${safe(sw.followingAuthority.enforced)}<br>Direction: ${safe(sw.followingAuthority.direction)}<br>Occupants: ${safe(sw.followingAuthority.occupants?.join(', '))}<br>Leader: ${safe(sw.followingAuthority.leader_id)}<br>Movement authority (ft): ${safe(sw.followingAuthority.authority_ft?.toFixed(1))}<br>Granted footprint clearance (ft): ${safe(sw.followingAuthority.footprint_clearance_ft?.toFixed(1))}<br>Required clearance (ft): ${safe(sw.followingAuthority.required_clearance_ft?.toFixed(1))}<br>Response and braking distance (ft): ${safe(sw.followingAuthority.response_distance_ft?.toFixed(1))} + ${safe(sw.followingAuthority.braking_distance_ft?.toFixed(1))}<br>Stopping space (ft): ${safe(sw.followingAuthority.stopping_space_ft?.toFixed(1))}<br>Requested / permitted speed (ft/s): ${safe(sw.followingAuthority.requested_speed_ft_s?.toFixed(1))} / ${safe(sw.followingAuthority.permitted_speed_ft_s?.toFixed(1))}`:''}<br>Current edge: ${safe(sw.edge?.from_node)} → ${safe(sw.edge?.to_node)}<br>Edge progress: ${sw.edge?Math.round((sw.renderPos?.progress??sw.pos?.progress??0)*100)+'%':'—'}<br>Travel distance: ${Math.round(sw.distance).toLocaleString()} ft`:'Select a forklift on the canvas or in Resources.';
+}
+function renderWorkersAt(t){
+  if(!replay)return [];
+  const states=replay.workers.map(id=>stateAt(id,t));
+  for(const w of states){w.renderPos=stableWorkerPose(w,t);applyWorkerVisual(workerEl(w.id),w,w.renderPos)}
+  const state=states.find(w=>w.id===selectedWorker);
+  const points=state?.route.map(p=>`${p.x},${p.y}`).join(' ')||'';
+  if(points!==routeSignature){
+    const layer=$('routes');
+    layer.replaceChildren();
+    if(points)el('polyline',{points,fill:'none',stroke:'#00d9ff','stroke-width':2,
+      'stroke-dasharray':'4 3',opacity:.55},layer);
+    routeSignature=points;
+  }
+  resourceStats.samples+=states.length;
+  resourceStats.staleSamples+=states.filter(w=>w.stale).length;
+  syncResourcePanel(states);
+  renderParkingAt(t);
+  return states;
+}
 function operationalMetrics(ev,t){
  const orderRelease=new Map(), orderComplete=new Map(), taskCreated=new Map(), taskAssigned=new Map(), taskComplete=new Map();
  const currentTaskByWorker=new Map(), taskTravel=new Map();
@@ -197,11 +369,7 @@ function renderDashboardAt(t,states=null){
  const totalDist=states.reduce((a,w)=>a+w.distance,0);$('mDist').textContent=Math.round(totalDist).toLocaleString()+' ft';
  $('mConflicts').textContent=ev.filter(e=>/CONFLICT/.test(e.event||'')||e.event==='CONTROL_AISLE_WAIT'||e.event==='TRAFFIC_BLOCKED').length;const blocked=ev.reduce((a,e)=>a+((e.event==='CONTROL_AISLE_WAIT'||e.event==='TRAFFIC_BLOCKED')?(+e.wait_min||0):0),0);$('mBlocked').textContent=blocked.toFixed(1)+' min';
  let horizon=+$('horizon').value;$('mProgress').textContent=Math.min(100,Math.round(t/horizon*100))+'%';
- $('resources').innerHTML=states.map(w=>`<div class="resource ${selectedWorker===w.id?'selected':''}" data-worker="${safe(w.id)}" role="button"><b>${safe(w.id)}</b><span>${safe(w.status)}${w.task?` · ${safe(w.task)}`:''}${w.trafficWait?`<small style="display:block;color:#ffcc66">${safe(w.trafficWait.type)} ${safe(w.trafficWait.resource)} · owner ${safe(w.trafficWait.owner||'UNKNOWN')}</small>`:''}</span><span>${Math.round(w.distance)} ft</span></div>`).join('');
- document.querySelectorAll('[data-worker]').forEach(n=>n.onclick=()=>{selectedWorker=n.dataset.worker;renderAt(playT)});
- let sw=states.find(w=>w.id===selectedWorker);
- $('inspector').innerHTML=sw?`<strong>${safe(sw.id)}</strong><br>Activity: <strong>${safe(sw.status)}</strong><br>Task: ${safe(sw.task)}<br>Order(s): ${safe(sw.orderIds.join(', '))}<br>Pick bin: <strong>${safe(sw.pickBin||'—')}</strong>${sw.material?`<br>Material: ${safe(sw.material)}`:''}<br>Destination: ${safe(sw.destination)}${sw.trafficWait?`<br><b style="color:#ffcc66">Traffic Wait</b><br>Waiting for: <strong>${safe(sw.trafficWait.type)} ${safe(sw.trafficWait.resource)}</strong><br>Owned by: <strong>${safe(sw.trafficWait.owner||'UNKNOWN')}</strong><br>Wait node: ${safe(sw.trafficWait.node||'—')}<br>Requested edge: ${safe(sw.trafficWait.edge||'—')}<br>Queue position: ${safe(sw.trafficWait.queuePosition||'—')}<br>Waiting since: ${Number(sw.trafficWait.since||0).toFixed(2)} min`:''}${sw.routeCheck?`<br><b>Bin → Route Mapping</b><br>Authoritative access: ${safe(sw.routeCheck.authoritative||'—')}<br>Expected executable access: ${safe(sw.routeCheck.expected||'—')}<br>Actual route destination: ${safe(sw.routeCheck.actual||'—')}<br>Physical aisle: ${safe(sw.routeCheck.aisle||'—')}<br>Mapping check: <strong style="color:${sw.routeCheck.status==='PASS'?'#31d07c':'#ff6375'}">${safe(sw.routeCheck.status)}</strong>${sw.routeCheck.reason?`<br>Reason: ${safe(sw.routeCheck.reason)}`:''}`:''}<br>Current edge: ${safe(sw.edge?.from_node)} → ${safe(sw.edge?.to_node)}<br>Edge progress: ${sw.edge?Math.round((sw.renderPos?.progress??sw.pos?.progress??0)*100)+'%':'—'}<br>Travel distance: ${Math.round(sw.distance).toLocaleString()} ft`:'Select a forklift on the canvas or in Resources.';
- const business=ev.filter(e=>!['EDGE_ENTER','EDGE_EXIT','NODE_ENTER','NODE_EXIT'].includes(e.event));
+ const business=ev.filter(e=>!['EDGE_ENTER','EDGE_EXIT','NODE_ENTER','NODE_EXIT','FOLLOWING_AUTHORITY','FOLLOWING_SLOWDOWN'].includes(e.event));
  $('events').innerHTML=business.slice(-40).reverse().map(e=>`<div class="event"><span>${(+e.time_min).toFixed(2)}</span><span>${e.worker_id||e.material_id||'-'}</span><span>${e.event||'-'}${e.stage_name?' · '+safe(e.stage_name):''}</span></div>`).join('')||'No operational events yet.';
  const configuredRate=+(pkg?.demand?.orders_per_hour||0),forklifts=+(pkg?.supply?.forklifts||states.length||0);
  const gap=m.releaseRate-m.completionRate, impliedCapacity=m.avgTaskService>0?forklifts*60/m.avgTaskService:0;
@@ -216,35 +384,205 @@ function renderDashboardAt(t,states=null){
    (impliedCapacity?`Service-time implied fleet capacity: <b>${impliedCapacity.toFixed(1)} tasks/hr</b><br>`:'')+
    `<span class="hint">Tasks and orders are separate metrics. In the current discrete-order mode, one task normally represents one order with multiple pick stops; the separate counters make that relationship explicit.</span>`
    :'Run the simulation to compare released demand with observed DES throughput.';
- $('simstatus').innerHTML=`<b>${playing?'RUNNING':'PAUSED'}</b> · ${clock(t)} · ${m.ordersCompleted}/${m.ordersReleased} orders · ${m.tasksCompleted}/${m.tasksCreated} tasks`;
+  if(playbackError)$('simstatus').textContent='DES failed to advance: '+playbackError;
+  else $('simstatus').innerHTML=`<b>${playing?'RUNNING':'PAUSED'}</b> · ${clock(t)} · ${m.ordersCompleted}/${m.ordersReleased} orders · ${m.tasksCompleted}/${m.tasksCreated} tasks`;
 }
-function renderAt(t){renderMaterialsAt(t);const states=renderWorkersAt(t);renderDashboardAt(t,states)}
+function renderAt(t){
+  renderMaterialsAt(t);
+  const states=renderWorkersAt(t);
+  renderDashboardAt(t,states);layoutResourceLabels(states);updateResourceDiagnostics();
+  updateTrafficControlMetrics(t);
+}
 function replayWorkers(){return replay?.workers||[]}
-function appendEvents(events){if(!replay)return;for(const e of (events||[]))replay.events.push(e);replay.events.sort((a,b)=>(+a.time_min||0)-(+b.time_min||0));}
+function appendEvents(events){
+  if(!replay)return;
+  for(const e of events||[]){
+    replay.events.push(e);
+    if(e.parking_state)parkingEvents.push(e);
+    const reservation=e.event==='SEGMENT_GRANTED'?e.segment_id:e.event==='JUNCTION_GRANTED'?'JUNCTION::'+e.node_id:e.event==='AISLE_GRANTED'?e.control_group:null;
+    if(reservation){
+      if(!reservationGrants.has(reservation))reservationGrants.set(reservation,[]);
+      reservationGrants.get(reservation).push(e);
+    }
+    if(isTrafficControlMetric(e))controlPlaybackEvents.push(e);
+    for(const [key,index] of [[e.worker_id,workerStreams],[e.material_id,materialStreams]]){
+      if(!key)continue;
+      if(!index.has(key))index.set(key,[]);
+      index.get(key).push(e);
+    }
+  }
+}
+let followingActivation=null;
+let followingMapSelection=null;
+
+function followingEdgeLabel(id, edge){
+  const start=runtimeTrafficControls.find(point=>point.node_id===edge.from);
+  const end=runtimeTrafficControls.find(point=>point.node_id===edge.to);
+  const landmark=end?'Toward '+(end.name||'STOP'):start?'Away from '+(start.name||'STOP'):'Show this stretch';
+  return landmark+' · '+id+(edge.length_ft!=null?' · '+Number(edge.length_ft).toFixed(1)+' ft':'');
+}
+
+function drawFollowingMap(){
+  const layer=$('followingMapHighlight');
+  if(!layer)return;
+  layer.replaceChildren();
+  const choice=followingMapSelection;
+  if(!choice||choice.layout!==pkg?.layout)return;
+  if(choice.node){
+    const point=nodeMap.get(choice.node);
+    if(validPoint(point))el('circle',{cx:point.x,cy:point.y,r:9,fill:'none',stroke:'#fff385',
+      'stroke-width':4,'vector-effect':'non-scaling-stroke','data-aisle-holding-highlight':choice.node},layer);
+    return;
+  }
+  const path=pkg.layout.paths.find(item=>item.id===choice.path.id);
+  if(path?.points?.length){
+    el('path',{d:pathD(path.points),stroke:'#64dbff',fill:'none','stroke-width':choice.edge?4:6,
+      'stroke-opacity':choice.edge ? .55 : 1,'stroke-linecap':'round','stroke-linejoin':'round',
+      'vector-effect':'non-scaling-stroke','data-following-highlight-path':choice.path.id},layer);
+  }
+  if(!choice.edge)return;
+  const a=nodeMap.get(choice.edge.from),b=nodeMap.get(choice.edge.to);
+  if(!validPoint(a)||!validPoint(b))return;
+  const group=el('g',{'data-following-highlight-edge':choice.id},layer);
+  el('line',{x1:a.x,y1:a.y,x2:b.x,y2:b.y,stroke:'#fff385','stroke-width':7,
+    'stroke-linecap':'round','vector-effect':'non-scaling-stroke'},group);
+  const x=(a.x+b.x)/2,y=(a.y+b.y)/2,angle=Math.atan2(b.y-a.y,b.x-a.x)*180/Math.PI;
+  el('path',{d:'M -6,-5 L 6,0 L -6,5 Z',transform:'translate('+x+' '+y+') rotate('+angle+')',
+    fill:'#172b36',stroke:'#fff385','stroke-width':1.5},group);
+}
+
+function selectFollowingMap(path,id,edge){
+  const key=id?'edge:'+id:'path:'+path.id;
+  if(followingMapSelection?.key===key && followingMapSelection.layout===pkg.layout){
+    followingMapSelection=null;
+    drawFollowingMap();
+    return null;
+  }
+  followingMapSelection={key,path,id,edge,layout:pkg.layout};
+  drawFollowingMap();
+  const points=edge?[nodeMap.get(edge.from),nodeMap.get(edge.to)]:
+    (pkg.layout.paths.find(item=>item.id===path.id)?.points||[]).map(([x,y])=>({x,y}));
+  const valid=points.filter(validPoint);
+  if(valid.length){
+    const xs=valid.map(p=>p.x),ys=valid.map(p=>p.y);
+    const left=Math.min(...xs),right=Math.max(...xs),top=Math.min(...ys),bottom=Math.max(...ys);
+    const {x,y,width,height}=S.viewBox.baseVal;
+    if(left<x||right>x+width||top<y||bottom>y+height){
+      const factor=Math.max(1,(right-left)/width*1.2,(bottom-top)/height*1.2);
+      setCanvasView([(left+right-width*factor)/2,(top+bottom-height*factor)/2,width*factor,height*factor]);
+      refreshCanvasDiagnostics();
+    }
+  }
+  return key;
+}
+let followingIdentityStatus='';
+function selectHoldingMap(id, approach){
+  const key='holding:'+id;
+  followingMapSelection=followingMapSelection?.key===key?null:{key,node:approach.node,layout:pkg.layout};
+  drawFollowingMap();
+  if(followingMapSelection){
+    const point=nodeMap.get(approach.node);
+    if(validPoint(point)){
+      const {width,height}=S.viewBox.baseVal;
+      setCanvasView([point.x-width/2,point.y-height/2,width,height]);
+      refreshCanvasDiagnostics();
+    }
+  }
+  return followingMapSelection?.key||null;
+}
+function updateFollowingActivation(snapshot){
+  const panel=$('followingActivation');
+  if(!panel || !followingActivation || !snapshot?.following)return;
+  renderFollowingReport(panel,followingActivation,snapshot,followingIdentityStatus,{
+    selectedKey:followingMapSelection?.layout===pkg?.layout?followingMapSelection?.key:null,
+    edgeLabel:followingEdgeLabel, select:selectFollowingMap, selectHolding:selectHoldingMap
+  });
+}
+async function refreshFollowingIdentity(report){
+  const id=report?.identity;
+  if(!id?.project_id)return;
+  try {
+    const [saved,applied]=await Promise.all([
+      fetch('/api/designer/project?following_only=true&project_id='+encodeURIComponent(id.project_id)),
+      fetch('/api/designer/runtime/traffic-policy?identity_only=true')
+    ]);
+    if(!saved.ok || !applied.ok)throw new Error('Identity unavailable');
+    const [project,application]=await Promise.all([saved.json(),applied.json()]);
+    if(followingActivation!==report)return;
+    const equal=project.warehouses?.[id.warehouse_id]===id.configuration_id &&
+      application.project_id===id.project_id && application.warehouse_id===id.warehouse_id &&
+      application.following_configuration_id===id.configuration_id;
+    const revisions='Saved revision '+project.revision+' · run based on revision '+(id.project_revision??'unknown');
+    followingIdentityStatus=equal?revisions+' · following configuration matches':
+      'Following configuration differs from saved or applied. Verify the intended project, then Apply to Simulation and reset. '+revisions;
+    updateFollowingActivation(lastFollowingSnapshot);
+  }catch{
+    if(followingActivation!==report)return;
+    followingIdentityStatus='Following configuration comparison unavailable';
+    updateFollowingActivation(lastFollowingSnapshot);
+  }
+}
+let lastFollowingSnapshot=null;
+function acceptPlaybackUpdate(data,session){
+  const events=data.events||[],cursor=data.event_cursor,until=data.buffered_until_min;
+  if(session!==sessionId||data.session_id!==session||!Number.isFinite(until)||until<bufferedUntil||
+     !Number.isSafeInteger(cursor)||cursor!==playbackCursor+events.length||
+     events.some((event,i)=>!Number.isFinite(event.time_min)||
+       event.time_min<(i?events[i-1].time_min:replay.events.at(-1)?.time_min??0))){
+    resourceStats.outOfOrder++;
+    resourceEvent('rejected state update',null,{cursor});
+    return false;
+  }
+  appendEvents(events);
+  parkingSnapshot=data.snapshot?.parking||parkingSnapshot;
+  resourceStats.packets++;
+  playbackCursor=cursor;bufferedUntil=until;
+  receiveWorkers(data.snapshot,until);
+  if(data.snapshot?.following){lastFollowingSnapshot=data.snapshot;updateFollowingActivation(lastFollowingSnapshot);}
+  playbackError=null;
+  replay.complete=!!data.snapshot?.complete;
+  return true;
+}
 async function pumpBuffer(force=false){
  if(!sessionId||pumping||!replay)return;
  const horizon=+$('horizon').value||480,speed=+$('speed').value||1;
- const lookahead=Math.max(2,Math.min(30,speed/2));
- if(!force && bufferedUntil-playT>lookahead/2)return;
+ const lookahead=Math.max(2,speed/15);
+ const started=performance.now();
+ if(!force&&(bufferedUntil-playT>lookahead/2||started-lastPollStarted<250))return;
  const target=Math.min(horizon,Math.max(bufferedUntil,playT)+lookahead);
  if(target<=bufferedUntil+1e-9)return;
+ const requestedSession=sessionId;
+ lastPollStarted=started;
  pumping=true;
  try{
-   const d=await post('/api/live/advance',{session_id:sessionId,delta_minutes:target-bufferedUntil,max_events:200000,horizon_min:horizon});
-   appendEvents(d.events||[]);bufferedUntil=+(d.buffered_until_min??target);
-   const ids=(d.snapshot?.workers||[]).map(w=>w.worker_id).filter(Boolean);for(const id of ids)if(!replay.workers.includes(id))replay.workers.push(id);
-   replay.complete=!!d.snapshot?.complete;
- }catch(e){playing=false;fail(e)}finally{pumping=false}
+   const d=await post('/api/live/advance',{session_id:requestedSession,target_min:target,
+     after_event_cursor:playbackCursor,max_events:200000,horizon_min:horizon});
+   if(sessionId!==requestedSession)return;
+   resourceStats.pollMs=performance.now()-started;
+   if(!acceptPlaybackUpdate(d,requestedSession))return;
+   if(!playing){
+     layoutResourceLabels(renderWorkersAt(playT));
+     updateResourceDiagnostics();updateTrafficControlMetrics(playT);
+   }
+ }catch(e){if(sessionId===requestedSession)failPlayback(e)}finally{if(sessionId===requestedSession)pumping=false}
 }
 function frame(ts){
- if(!lastFrame)lastFrame=ts;
+ const elapsed=lastFrame?Math.max(0,ts-lastFrame):0;
  if(playing){
-   let dt=Math.max(0,(ts-lastFrame)/1000),speed=+$('speed').value||1,nextT=playT+dt*speed/60;
-   // Never render beyond authoritative DES events already generated. If the
-   // look-ahead buffer runs dry, hold the visual clock instead of guessing.
-   playT=Math.min(nextT,bufferedUntil);
-   let end=+$('horizon').value||480;if(playT>=end){playT=end;playing=false}
-   $('run').disabled=playing;$('pause').disabled=!playing;renderMaterialsAt(playT);const states=renderWorkersAt(playT);if(ts-lastDashboardFrame>=250){renderDashboardAt(playT,states);lastDashboardFrame=ts}pumpBuffer(false);
+   if(elapsed){resourceStats.frames++;resourceStats.frameMs+=elapsed}
+   const speed=+$('speed').value||1;
+   // A delayed browser frame must not leap across the warehouse or past the DES buffer.
+   const end=+$('horizon').value||480;
+   playT=Math.min(playT+Math.min(100,elapsed)*speed/60000,bufferedUntil,end);
+   if(playT>=end)playing=false;
+   $('run').disabled=playing;$('pause').disabled=!playing;
+   renderMaterialsAt(playT);
+   const states=renderWorkersAt(playT);
+   if(ts-lastDashboardFrame>=500){
+     renderDashboardAt(playT,states);layoutResourceLabels(states);updateResourceDiagnostics();
+     updateTrafficControlMetrics(playT);lastDashboardFrame=ts;
+   }
+   if(playing)pumpBuffer(false);
  }
  lastFrame=ts;raf=requestAnimationFrame(frame)
 }
@@ -275,6 +613,337 @@ async function useGeneratedWorkload(){try{await post('/api/designer/runtime/use-
 
 async function applySupplyAndReset(){if(!pkg)return;let count=Math.max(1,Math.min(50,Math.round(+$('cfgForklifts').value||1))),speed=Math.max(.1,+$('cfgForkliftSpeed').value||WAREHOUSE_OBSERVED.forklift_speed_ft_s),eff=Math.max(.1,Math.min(1,+$('cfgForkliftEfficiency').value||WAREHOUSE_OBSERVED.forklift_efficiency)),cost=Math.max(0,+$('cfgForkliftCost').value||0);pkg.run_label=($('cfgRunLabel').value||'').trim()||`${count} forklifts`;pkg.supply={...(pkg.supply||{}),forklifts:count,forklift_speed_ft_s:speed,forklift_efficiency:eff,forklift_cost_per_hour:cost,...readHandlingConfig()};playing=false;sessionId=null;replay=null;bufferedUntil=0;playT=0;selectedWorker=null;workerPoseState.clear();refreshMeta();await prepare()}
 async function applyDemandSupplyAndReset(){if(!pkg)return;let rate=Math.max(.1,+$('cfgOrdersPerHour').value||60),lines=Math.max(1,Math.round(+$('cfgLinesPerOrder').value||1)),units=Math.max(1,+$('cfgUnitsPerLine').value||1),mode=$('cfgReleaseMode').value||'continuous',wave=Math.max(1,+$('cfgWaveInterval').value||120),hours=Math.max(.25,Math.min(24,+$('cfgShiftHours').value||8)),seed=Math.max(0,Math.round(+$('cfgDemandSeed').value||0));pkg.demand={...(pkg.demand||{}),orders_per_hour:rate,avg_lines_per_order:lines,units_per_line:units,release_mode:mode,wave_interval_minutes:wave,shift_hours:hours,seed};let count=Math.max(1,Math.min(50,Math.round(+$('cfgForklifts').value||1))),speed=Math.max(.1,+$('cfgForkliftSpeed').value||WAREHOUSE_OBSERVED.forklift_speed_ft_s),eff=Math.max(.1,Math.min(1,+$('cfgForkliftEfficiency').value||WAREHOUSE_OBSERVED.forklift_efficiency)),cost=Math.max(0,+$('cfgForkliftCost').value||0);pkg.run_label=($('cfgRunLabel').value||'').trim()||`${count} forklifts`;pkg.supply={...(pkg.supply||{}),forklifts:count,forklift_speed_ft_s:speed,forklift_efficiency:eff,forklift_cost_per_hour:cost,...readHandlingConfig()};let mins=Math.round(hours*60),hs=$('horizon');let opt=[...hs.options].find(o=>+o.value===mins);if(!opt){opt=document.createElement('option');opt.value=mins;opt.textContent=hours+'-hour shift';hs.appendChild(opt)}hs.value=String(mins);playing=false;sessionId=null;replay=null;bufferedUntil=0;playT=0;selectedWorker=null;workerPoseState.clear();refreshMeta();refreshDemandPreview();await prepare()}
+let selectedTrafficControl=null, runtimeTrafficControls=[], persistedTrafficCounts=null, trafficControlRequest=0, controlPlaybackEvents=[];
+let initializedTrafficCount=null, trafficRenderErrors=[], playbackError=null, lastTrafficCounts=null;
+let viewLayout=null, fitView=[0,0,1000,650], pan=null, viewFrame=0;
+function layoutResourceLabels(states){
+  const scale=S.getScreenCTM()?.a||1;
+  const requested=$('resourceLabels').value;
+  const mode=scale<.45?'Minimal':scale<.7&&requested==='Detailed'?'Compact':requested;
+  if(mode!==workerLabelMode){
+    workerLabelMode=mode;
+    for(const state of states){
+      const visual=workerEls.get(state.id);
+      if(visual)applyWorkerVisual(visual,state,workerPoseState.get(state.id));
+    }
+  }
+  const occupied=[];
+  const ordered=[...states].sort((a,b)=>labelPriority(b)-labelPriority(a));
+  for(const state of ordered){
+    const visual=workerEls.get(state.id),pos=state.renderPos;
+    if(!visual||!pos)continue;
+    const lines=[visual.t,visual.status,visual.destination,visual.task].map(line=>line.textContent).filter(Boolean);
+    const rect={x:pos.x+10,y:pos.y-19,w:Math.max(1,...lines.map(line=>line.length))*7,h:13*lines.length};
+    const overlaps=occupied.some(other=>rect.x<other.x+other.w&&other.x<rect.x+rect.w&&
+      rect.y<other.y+other.h&&other.y<rect.y+rect.h);
+    setWorkerAttribute(visual.label,'visibility',overlaps?'hidden':'inherit');
+    if(!overlaps)occupied.push(rect);
+  }
+}
+function labelPriority(state){
+  return state.id===selectedWorker?2:/FAILED|STOPPED/.test(highLevelStatus(state.status))?1:0;
+}
+function resourceDiagnosticReport(){
+  const ids=[...resourceRoster.keys()], layer=$('workers');
+  const markers=Array.from(layer?.children||[]).filter(marker=>marker.dataset.workerId);
+  const unique=new Set(markers.map(marker=>marker.dataset.workerId));
+  const bounds=S.getBoundingClientRect();
+  const matrix=S.getScreenCTM();
+  let visible=0,offscreen=0,occluded=0,unlocated=0;
+  for(const marker of markers){
+    const pose=workerPoseState.get(marker.dataset.workerId);
+    if(!pose||!matrix){unlocated++;continue}
+    const p=new DOMPoint(pose.x,pose.y).matrixTransform(matrix);
+    if(p.x>=Math.max(0,bounds.left)&&p.x<=Math.min(innerWidth,bounds.right)&&
+       p.y>=Math.max(0,bounds.top)&&p.y<=Math.min(innerHeight,bounds.bottom)){
+      if(marker.contains(document.elementFromPoint(p.x,p.y)))visible++;
+      else occluded++;
+    }
+    else offscreen++;
+  }
+  const resources=ids.map(id=>{
+    const w=workerStates.get(id),visual=workerEls.get(id);
+    const events=workerStreams.get(id)||[];
+    const panel=$('resources').querySelector('[data-worker="'+CSS.escape(id)+'"]');
+    return {id,time_min:w?.time,status:w?.status,canvas_status:workerLabelMode==='Minimal'?null:visual?.status.textContent,
+      position_telemetry_age_ms:resourceRoster.get(id)?.lastValidPacket!=null?performance.now()-resourceRoster.get(id).lastValidPacket:null,
+      des_status:w?.desStatus,panel_status:panel?.dataset.status,job:w?.task,destination:w?.operationalDestination,
+      stale:w?.stale,pending_segments:events.slice(w?.index||0).filter(e=>e.event==='EDGE_ENTER').length};
+  });
+  return {resources,snapshot_sequence:resourceStats.packets,snapshot_time_min:bufferedUntil,event_cursor:playbackCursor,
+    packet_age_ms:performance.now()-resourceStats.lastPacket,stale_position_frequency:resourceStats.staleSamples/Math.max(1,resourceStats.samples),
+    status_mismatches:resources.filter(w=>w.status!==w.panel_status||(w.canvas_status!=null&&w.canvas_status!==w.status)).length,
+    configured_forklifts:pkg?.supply?.forklifts??null,des_initialized:replay?.initializedCount??null,
+    received_ids:ids,markers:markers.length,visible,offscreen,occluded,unlocated,missing:ids.filter(id=>!unique.has(id)),
+    duplicates:markers.length-unique.size,unexpected_creations:Math.max(0,resourceStats.created-ids.length),
+    unexpected_removals:ids.filter(id=>workerEls.has(id)&&!unique.has(id)).length,
+    invalid_coordinates:resourceStats.invalid,stale_positions:markers.filter(m=>m.dataset.stale==='true').map(m=>m.dataset.workerId),
+    out_of_order:resourceStats.outOfOrder,discontinuities:resourceStats.discontinuities,
+    animation_loops:raf?1:0,position_writers:1,poll_ms:resourceStats.pollMs,
+    fps:resourceStats.frameMs?resourceStats.frames*1000/resourceStats.frameMs:null,
+    label_updates:resourceStats.labelUpdates,label_updates_per_second:resourceStats.frameMs?
+      resourceStats.labelUpdates*1000/resourceStats.frameMs:null,
+    playback_error:playbackError,recent:resourceStats.recent.slice()};
+}
+function updateResourceDiagnostics(){
+  if(!$('resourceDiagnostics').open)return;
+  const {recent,...report}=resourceDiagnosticReport();
+  $('resourceDiagnosticSummary').textContent=Object.entries(report).map(([key,value])=>
+    key.replaceAll('_',' ')+': '+(Array.isArray(value)?value.join(', ')||'—':value??'—')).join('\n');
+}
+$('resourceDiagnostics').ontoggle=updateResourceDiagnostics;
+$('exportResourceDiagnostics').onclick=()=>downloadJson('resource-rendering-diagnostics.json',resourceDiagnosticReport());
+$('resourceLabels').onchange=()=>{workerLabelMode=$('resourceLabels').value;renderAt(playT)};
+let parkingSnapshot=null,parkingEvents=[],parkingKey='',parkingStates=new Map(),parkingIndex=0,parkingTime=-Infinity;
+const parkingScale=()=>Number(pkg?.layout?.canvas?.feet_per_px)||1;
+function renderParkingAt(t){
+  const layer=$('runtimeParking'), panel=$('parkingDiagnostics'), rows=parkingSnapshot?.positions||[];
+  panel.hidden=!rows.length;
+  if(!layer||!rows.length)return;
+  if(t<parkingTime || !parkingStates.size){
+    parkingStates=new Map(rows.map(bay=>[bay.id,{...bay,
+      state:bay.state==='DISABLED'?'DISABLED':'AVAILABLE',resource_id:null}]));
+    parkingIndex=0;
+  }
+  parkingTime=t;
+  for(;parkingIndex<parkingEvents.length&&parkingEvents[parkingIndex].time_min<=t+1e-9;parkingIndex++){
+    const e=parkingEvents[parkingIndex],state=parkingStates.get(e.parking_id);
+    if(state){state.state=e.parking_state;state.resource_id=e.parking_owner}
+  }
+  const key=JSON.stringify([selectedWorker,parkingIndex]);
+  if(key===parkingKey)return;
+  parkingKey=key;
+  layer.replaceChildren();
+  const colors={AVAILABLE:'#61bc9c',RESERVED:'#ffd166',OCCUPIED:'#5ac8f5',RELEASING:'#e7a4ff',DISABLED:'#ff687a'};
+  const scale=parkingScale(), counts={};
+  for(const bay of parkingStates.values()){
+    counts[bay.state]=(counts[bay.state]||0)+1;
+    if(![bay.x_ft,bay.y_ft,bay.length_ft,bay.width_ft,bay.orientation_deg].every(v=>v!=null&&Number.isFinite(+v)))continue;
+    const w=bay.length_ft/scale,h=bay.width_ft/scale;
+    const group=el('g',{'data-runtime-parking-id':bay.id,'data-parking-state':bay.state,
+      transform:`translate(${bay.x_ft/scale} ${bay.y_ft/scale}) rotate(${bay.orientation_deg})`},layer);
+    el('rect',{x:-w/2,y:-h/2,width:w,height:h,fill:colors[bay.state],'fill-opacity':.3,
+      stroke:colors[bay.state],'vector-effect':'non-scaling-stroke'},group);
+    el('title',{},group).textContent=[bay.name||bay.id,bay.state,bay.resource_id].filter(Boolean).join(' · ');
+  }
+  const unallocated=Object.keys(parkingSnapshot?.unallocated_resources||{});
+  $('parkingStatus').textContent=[...Object.entries(counts).map(([state,n])=>`${n} ${state.toLowerCase()}`),
+    ...(unallocated.length?[`${unallocated.length} without an eligible bay`]:[])].join(' · ');
+  const home=parkingSnapshot?.assignments?.[selectedWorker];
+  const detail=$('parkingDetail');
+  detail.textContent=home?`${selectedWorker} home · ${parkingStates.get(home)?.name||home}`:
+    (selectedWorker&&unallocated.includes(selectedWorker)?parkingSnapshot.unallocated_resources[selectedWorker]:'');
+  for(const bay of parkingStates.values()){
+    if(bay.state!=='DISABLED'||!bay.enabled)continue;
+    const validation=bay.execution_validation;
+    const problems=[...bay.errors,...(validation?.errors||[]),...Object.values(validation?.mode_errors||{}).flat()];
+    if(problems.length){
+      const line=document.createElement('div');
+      line.textContent=`${bay.name||bay.id} · ${problems.join(' ')}`;
+      detail.append(line);
+    }
+  }
+}
+$('exportParkingDiagnostics').onclick=()=>downloadJson('parking-diagnostics.json',{
+  snapshot:parkingSnapshot,playback_time_min:playT,events:(replay?.events||[]).filter(
+    e=>e.parking_id||e.parking_approach_id||e.travel_purpose==='PARKING_RETURN')
+});
+function resetResourcePlayback(data){
+  workerEls.clear();workerPoseState.clear();workerStreams.clear();workerStates.clear();resourceRoster.clear();materialStreams.clear();
+  $('workers')?.replaceChildren();$('routes')?.replaceChildren();$('materials')?.replaceChildren();materialEls.clear();
+  reservationGrants.clear();resourceStats=newResourceStats();resourcePanelKey='';routeSignature='';playbackCursor=data.event_cursor??0;
+  parkingSnapshot=data.snapshot?.parking||null;
+  parkingEvents=[];parkingKey='';parkingStates.clear();parkingIndex=0;parkingTime=-Infinity;
+  $('runtimeParking')?.replaceChildren();
+  $('parkingDiagnostics').open=Boolean(Object.keys(parkingSnapshot?.unallocated_resources||{}).length);
+  for(const bay of parkingSnapshot?.positions||[]){
+    if(bay.node_id)nodeMap.set(bay.node_id,{x:bay.x_ft/parkingScale(),y:bay.y_ft/parkingScale()});
+  }
+  receiveWorkers(data.snapshot,0,true);appendEvents(data.events);
+}
+function setCanvasView(values){S.setAttribute('viewBox',values.join(' '))}
+function svgPoint(x,y,matrix=S.getScreenCTM()?.inverse()){
+  return matrix ? new DOMPoint(x,y).matrixTransform(matrix) : null;
+}
+function refreshCanvasDiagnostics(){
+  if(viewFrame)return;
+  viewFrame=requestAnimationFrame(()=>{
+    viewFrame=0;
+    if(replay)layoutResourceLabels(replay.workers.map(id=>stateAt(id,playT)));
+    updateResourceDiagnostics();updateTrafficControlMetrics(playT);
+  });
+}
+function zoomCanvas(factor,point){
+  const {x,y,width,height}=S.viewBox.baseVal;
+  const scale=Math.max(fitView[2]/8,Math.min(fitView[2]*2,width*factor))/width;
+  const anchor=point??{x:x+width/2,y:y+height/2};
+  setCanvasView([anchor.x+(x-anchor.x)*scale,anchor.y+(y-anchor.y)*scale,width*scale,height*scale]);
+  refreshCanvasDiagnostics();
+}
+$('zoomIn').onclick=()=>zoomCanvas(.8);
+$('zoomOut').onclick=()=>zoomCanvas(1.25);
+$('fitCanvas').onclick=()=>{setCanvasView(fitView);refreshCanvasDiagnostics()};
+S.addEventListener('wheel',event=>{
+  event.preventDefault();
+  zoomCanvas(event.deltaY>0?1.25:.8,svgPoint(event.clientX,event.clientY));
+},{passive:false});
+S.addEventListener('pointerdown',event=>{
+  if(![0,1].includes(event.button)||event.target.closest('[data-traffic-control-id],[data-worker-id]'))return;
+  const matrix=S.getScreenCTM()?.inverse();
+  if(!matrix)return;
+  const {x,y,width,height}=S.viewBox.baseVal;
+  pan={pointer:event.pointerId,matrix,start:svgPoint(event.clientX,event.clientY,matrix),x,y,width,height};
+  S.setPointerCapture(event.pointerId);
+  event.preventDefault();
+});
+S.addEventListener('pointermove',event=>{
+  if(event.pointerId!==pan?.pointer)return;
+  const point=svgPoint(event.clientX,event.clientY,pan.matrix);
+  setCanvasView([pan.x+pan.start.x-point.x,pan.y+pan.start.y-point.y,pan.width,pan.height]);
+  refreshCanvasDiagnostics();
+});
+S.addEventListener('lostpointercapture',()=>{pan=null});
+window.addEventListener('resize',refreshCanvasDiagnostics);
+window.addEventListener('scroll',refreshCanvasDiagnostics,true);
+const trafficControlChannel=typeof BroadcastChannel==='function' ? new BroadcastChannel('wdt-traffic-controls') : null;
+if(trafficControlChannel)trafficControlChannel.onmessage=event=>{
+  if(event.data?.request==='traffic-control-counts'&&lastTrafficCounts)trafficControlChannel.postMessage(lastTrafficCounts);
+};
+function isTrafficControlMetric(event){
+  return event.event==='TRAFFIC_CONTROL_APPROACH'||event.event==='TRAFFIC_CONTROL_STOP_COMPLETE';
+}
+function drawTrafficControls(){
+  const layer=$('runtimeTrafficControls');
+  trafficRenderErrors=[];
+  if(!layer){
+    if(runtimeTrafficControls.length)trafficRenderErrors.push('The traffic control SVG layer is missing.');
+    return;
+  }
+  layer.replaceChildren();
+  if(!$('showTrafficControls').checked)return;
+  const ids=new Set();
+  for(const point of runtimeTrafficControls){
+    if(point.enabled===false)continue;
+    const position=nodeMap.get(point.node_id);
+    if(!position){trafficRenderErrors.push('Missing travel-node coordinates for '+point.id+' ('+point.node_id+').');continue}
+    if(ids.has(String(point.id))){
+      trafficRenderErrors.push('Duplicate runtime control point '+point.id+'.');continue;
+    }
+    ids.add(String(point.id));
+    const marker=el('g',{transform:`translate(${position.x} ${position.y})`,'data-traffic-control-id':point.id,
+      role:'button',tabindex:0,'aria-label':(point.rule_type||'stop').toUpperCase()+' '+(point.name||point.id),
+      style:'cursor:pointer'},layer);
+    const shapes={stop:['-5,-12 5,-12 12,-5 12,5 5,12 -5,12 -12,5 -12,-5','#c93439','STOP'],
+      yield:['-12,-8 12,-8 0,13','#d77a20','Y'],right_of_way:['0,-13 13,0 0,13 -13,0','#346eb5','R']};
+    const [polygon,fill,label]=shapes[point.rule_type]||shapes.stop;
+    el('polygon',{points:polygon,fill,stroke:'#fff','stroke-width':2,'vector-effect':'non-scaling-stroke'},marker);
+    el('text',{x:0,y:4,fill:'#fff','font-size':label==='STOP'?7:10,'font-weight':800,'text-anchor':'middle','pointer-events':'none'},marker).textContent=label;
+    el('title',{},marker).textContent=point.name||point.id;
+    marker.onclick=()=>{selectedTrafficControl=point.id;updateTrafficControlMetrics(playT)};
+    marker.onkeydown=event=>{if(event.key==='Enter'||event.key===' '){event.preventDefault();marker.onclick()}};
+  }
+}
+function trafficMarkerVisible(marker,x,y){
+  if(!marker||!Number.isFinite(x)||!Number.isFinite(y))return false;
+  for(let element=marker;element;element=element.parentElement){
+    const style=getComputedStyle(element);
+    if(style.visibility!=='visible'||style.display==='none'||Number(style.opacity)===0)return false;
+  }
+  return marker.contains(document.elementFromPoint(x,y));
+}
+function trafficControlViewReport(encounters=new Map()){
+  const traffic=replay?.scenario?.traffic;
+  const layer=$('runtimeTrafficControls');
+  const markers=new Map(Array.from(layer?.children||[],marker=>[marker.dataset.trafficControlId,marker]));
+  const matrix=S.getScreenCTM();
+  const points=runtimeTrafficControls.map(point=>{
+    const position=nodeMap.get(point.node_id),marker=markers.get(String(point.id));
+    const screen=position&&matrix ? new DOMPoint(position.x,position.y).matrixTransform(matrix) : null;
+    return {id:point.id,name:point.name,node_id:point.node_id,runtime_ft:{x:point.compiled_x_ft,y:point.compiled_y_ft},
+      svg:position??null,screen:screen?{x:screen.x,y:screen.y}:null,rendered:!!marker,
+      visible:trafficMarkerVisible(marker,screen?.x,screen?.y)};
+  });
+  return {build_version:window.WDT_BUILD_VERSION??null,identity:traffic?.control_point_identity??null,
+    time_min:playT,visibility_enabled:$('showTrafficControls').checked,view_box:S.getAttribute('viewBox'),
+    counts:{...traffic?.control_point_counts,server_persisted:persistedTrafficCounts,
+      applied:traffic?.control_points.length??null,runtime_initialized:initializedTrafficCount,
+      browser_received:runtimeTrafficControls.length,rendered:layer?.childElementCount??0,
+      visible:points.filter(point=>point.visible).length,encountered:encounters.size},
+    points,rendering_errors:trafficRenderErrors.slice(),playback_error:playbackError};
+}
+$('exportSimulationTrafficDiagnostics').onclick=()=>downloadJson('simulation-traffic-diagnostics.json',trafficControlViewReport(playbackEncounters(playT)));
+function playbackEncounters(time){
+  const encounters=new Map();
+  for(const event of controlPlaybackEvents){
+    if(event.time_min>time+1e-9)break;
+    if(event.event==='TRAFFIC_CONTROL_APPROACH')encounters.set(event.control_point_id,(encounters.get(event.control_point_id)||0)+1);
+  }
+  return encounters;
+}
+function updateTrafficControlMetrics(time){
+  const traffic=replay?.scenario?.traffic;
+  if(!traffic)return;
+  const encounters=playbackEncounters(time),dwell=new Map();
+  for(const event of controlPlaybackEvents){
+    if(event.time_min>time+1e-9)break;
+    if(event.event==='TRAFFIC_CONTROL_STOP_COMPLETE')dwell.set(event.control_point_id,(dwell.get(event.control_point_id)||0)+event.stop_seconds);
+  }
+  const report=trafficControlViewReport(encounters),counts=report.counts;
+  $('trafficControlRenderErrors').textContent=report.rendering_errors.join(' · ');
+  const countsText=Object.entries(counts).map(([key,value])=>key.replaceAll('_',' ')+' '+(value??'—')).join(' · ');
+  if(!lastTrafficCounts||$('trafficControlCounts').textContent!==countsText){
+    $('trafficControlCounts').textContent=countsText;
+    lastTrafficCounts={identity:report.identity,counts};
+    trafficControlChannel?.postMessage(lastTrafficCounts);
+  }
+  const point=runtimeTrafficControls.find(item=>item.id===selectedTrafficControl);
+  const position=report.points.find(item=>item.id===selectedTrafficControl);
+  const inspector=$('trafficControlInspector');
+  if(!point){inspector.textContent='Select an applied control point on the canvas.';return}
+  const rows=[
+    ['Control point',(point.name||'')+' ('+point.id+')'],
+    ['Type',point.rule_type],['Enabled',point.enabled!==false?'Yes':'No'],
+    ['Authored (ft)',point.x_ft+', '+point.y_ft],['Runtime (ft)',point.compiled_x_ft+', '+point.compiled_y_ft],
+    ['Travel node',point.node_id],['Mapping distance',point.mapping_distance_ft+' ft'],
+    ['SVG coordinates',position?.svg ? Object.values(position.svg).join(', ') : 'Unavailable'],
+    ['Mandatory stop',(point.effective_stop_seconds??0)+' s'],
+    ['Approach speed',point.approach_speed_mph>0?point.approach_speed_mph+' mph':'No cap'],
+    ['Right-of-way metadata',point.right_of_way],['Activations',encounters.get(point.id)||0],
+    ['Completed stop dwell',(dwell.get(point.id)||0)+' s']
+  ];
+  inspector.innerHTML=rows.map(([key,value])=>`<div>${safe(key)} <b>${safe(value)}</b></div>`).join('');
+}
+async function refreshTrafficControlFreshness(){
+  const request=++trafficControlRequest;
+  const identity=replay?.scenario?.traffic?.control_point_identity;
+  const label=$('trafficControlFreshness');
+  if(!identity?.project_id){label.textContent='Applied project revision is unavailable.';return}
+  try{
+    const query=new URLSearchParams({project_id:identity.project_id,policy_only:'true'});
+    const [response,appliedResponse]=await Promise.all([
+      fetch('/api/designer/project?'+query,{cache:'no-store'}),
+      fetch('/api/designer/runtime/traffic-policy?identity_only=true',{cache:'no-store'})
+    ]);
+    if(!response.ok||!appliedResponse.ok)throw new Error('Could not read configuration');
+    const [project,applied]=await Promise.all([response.json(),appliedResponse.json()]);
+    if(request!==trafficControlRequest)return;
+    const stored=project.policies.find(warehouse=>warehouse.id===identity.warehouse_id);
+    persistedTrafficCounts=stored?.authored_control_point_count??null;
+    const appliedMatches=applied.warehouse_id===identity.warehouse_id&&applied.project_id===identity.project_id&&
+      applied.configuration_id===identity.configuration_id;
+    label.textContent=!appliedMatches ? 'The applied warehouse changed. Reload Simulation to use its controls.' :
+      stored?.configuration_id===identity.configuration_id
+      ? 'Applied traffic controls match saved project revision '+project.revision+(identity.project_revision==null?'':' (applied revision '+identity.project_revision+')')+'.'
+      : 'Stale applied traffic controls. Reapply the warehouse from saved project revision '+project.revision+'.';
+  }catch(error){
+    if(request!==trafficControlRequest)return;
+    persistedTrafficCounts=null;
+    label.textContent='Could not compare applied traffic controls with the saved project.';
+  }
+  updateTrafficControlMetrics(playT);
+}
+$('showTrafficControls').onchange=()=>{drawTrafficControls();updateTrafficControlMetrics(playT)};
+window.addEventListener('focus',()=>{if(replay)void refreshTrafficControlFreshness()});
 function renderTrafficPolicy(scenario=null, status='NOT INITIALIZED'){
  const panel=$('trafficPolicyRun');if(!panel)return;
  const traffic=scenario?.traffic;
@@ -291,10 +960,17 @@ async function prepare(){
  await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
  try{
    const d=await post('/api/designer/live/start',{package:pkg});
-   sessionId=d.session_id;bufferedUntil=0;renderTrafficPolicy(d.scenario);
-   const ids=(d.snapshot?.workers||[]).map(w=>w.worker_id).filter(Boolean);
-   replay={events:(d.events||[]).slice(),workers:ids,complete:false,scenario:d.scenario||null};
-   playT=0;lastFrame=0;selectedWorker=null;baseDraw();renderAt(0);
+   followingActivation=d.following||null;followingIdentityStatus='';lastFollowingSnapshot=d.snapshot;
+   sessionId=d.session_id;bufferedUntil=0;pumping=false;lastPollStarted=-Infinity;renderTrafficPolicy(d.scenario);
+   controlPlaybackEvents=[];
+   runtimeTrafficControls=d.snapshot?.traffic_control_points||[];selectedTrafficControl=null;persistedTrafficCounts=null;
+   updateFollowingActivation(lastFollowingSnapshot);void refreshFollowingIdentity(followingActivation);
+   initializedTrafficCount=d.snapshot?.traffic_control_initialized_count??null;
+   playbackError=null;lastTrafficCounts=null;
+   const problems=(d.scenario?.traffic?.control_point_diagnostics||[]).filter(point=>point.enabled&&point.mapping_error);
+   $('trafficControlMapping').textContent=problems.map(point=>`${point.name||point.id}: ${point.mapping_error}${point.mapping_distance_ft==null?'':' ('+point.mapping_distance_ft+' ft)'}`).join(' · ');
+   replay={events:[],workers:[],initializedCount:d.snapshot?.workers?.length??0,complete:false,scenario:d.scenario||null};
+   playT=0;lastFrame=0;selectedWorker=null;baseDraw();resetResourcePlayback(d);renderAt(0);void refreshTrafficControlFreshness();
    $('simstatus').innerHTML='<b class="ok">READY</b> · Python DES initialized · press Run';
    pumpBuffer(true);
  } finally {preparing=false;$('run').disabled=false;$('step').disabled=false}
@@ -304,7 +980,14 @@ $('applyDemandSupply').onclick=async()=>{try{$('applyDemandSupply').disabled=tru
 $('applySupply').onclick=async()=>{try{$('applySupply').disabled=true;await applySupplyAndReset()}catch(e){fail(e)}finally{$('applySupply').disabled=false}};
 window.addEventListener('DOMContentLoaded',()=>{const view=$('viewWmsWorkload'),close=$('closeWmsWorkload'),refresh=$('refreshWmsRows'),search=$('wmsSearch'),filter=$('wmsStatusFilter'),exportBtn=$('exportWmsCsv');if(view)view.onclick=openWmsWorkload;if(close)close.onclick=()=>$('wmsWorkloadModal')?.classList.remove('open');if(refresh)refresh.onclick=()=>loadWmsWorkload().catch(e=>alert(e.message||e));if(search)search.oninput=renderWmsWorkload;if(filter)filter.onchange=renderWmsWorkload;if(exportBtn)exportBtn.onclick=exportVisibleWmsCsv;});
 $('run').onclick=async()=>{try{if(preparing)return;if(!replay)await prepare();if(!replay)return;playing=true;lastFrame=performance.now();$('run').disabled=true;$('pause').disabled=false;renderAt(playT)}catch(e){fail(e);$('run').disabled=false;$('step').disabled=false}};$('pause').onclick=()=>{playing=false;lastFrame=0;$('run').disabled=false;$('pause').disabled=true;renderAt(playT)};$('step').onclick=async()=>{try{if(!replay)await prepare();playing=false;let n=(replay.events||[]).find(e=>+e.time_min>playT+1e-8);if(!n){await pumpBuffer(true);n=(replay.events||[]).find(e=>+e.time_min>playT+1e-8)}if(n)playT=+n.time_min;renderAt(playT)}catch(e){fail(e)}};$('reset').onclick=async()=>{try{playing=false;await prepare()}catch(e){fail(e)}};$('speed').onchange=()=>{lastFrame=performance.now()};
-function fail(e){playing=false;renderTrafficPolicy(null,"DES initialization or execution failed — policy not verified.");$('simstatus').innerHTML='<span class="err">DES failed: '+safe(e.message||e)+'</span>'}
+function failPlayback(error){
+  playing=false;playbackError=String(error.message||error);
+  $('run').disabled=false;$('pause').disabled=true;
+  renderWorkersAt(playT);
+  $('simstatus').textContent='DES failed to advance: '+playbackError;
+  updateResourceDiagnostics();updateTrafficControlMetrics(playT);
+}
+function fail(e){playing=false;initializedTrafficCount=null;lastTrafficCounts=null;runtimeTrafficControls=[];drawTrafficControls();$('trafficControlCounts').textContent='';$('trafficControlMapping').textContent='';$('trafficControlFreshness').textContent='';$('trafficControlInspector').textContent='Traffic control runtime unavailable.';renderTrafficPolicy(null,"DES initialization or execution failed — policy not verified.");$('simstatus').innerHTML='<span class="err">DES failed: '+safe(e.message||e)+'</span>'}
 async function load(){try{
  let r=await fetch('/api/designer/runtime/applied',{cache:'no-store'}),d=await r.json();if(!r.ok)throw new Error(d.error||'No applied warehouse');pkg=d;baseDraw();
  $('title').textContent=(pkg.warehouse_name||'Warehouse')+' · Unified Live Simulation';let g=pkg.layout.travel_graph||{},s=pkg.snapshot||{};
